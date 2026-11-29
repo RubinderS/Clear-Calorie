@@ -23,6 +23,10 @@
   --input: 214 32% 91%;
   --ring: 142 76% 36%;
   --radius: 0.75rem;
+  /* The Trends tab: what came from food, and what came from the scale.
+     Validated together for CVD separation on light and dark cards. */
+  --chart-food: #257de0;
+  --chart-weight: #f47230;
   color-scheme: light;
 }
 
@@ -46,6 +50,8 @@
   --border: 217 33% 18%;
   --input: 217 33% 18%;
   --ring: 142 71% 45%;
+  --chart-food: #338ced;
+  --chart-weight: #e76624;
   color-scheme: dark;
 }
 

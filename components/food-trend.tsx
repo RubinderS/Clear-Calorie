@@ -36,7 +36,7 @@ const CHART_OPTIONS = FOOD_NUTRIENTS.map(({key, label}) => ({
 const VISIBLE_WEEKS = 5;
 
 /** "Nov 17 – 23", or "Oct 27 – Nov 2" across months. */
-function rangeLabel(start: string, end: string) {
+export function rangeLabel(start: string, end: string) {
   const sameMonth = start.slice(0, 7) === end.slice(0, 7);
   return `${format(parseISO(start), 'MMM d')} – ${format(parseISO(end), sameMonth ? 'd' : 'MMM d')}`;
 }

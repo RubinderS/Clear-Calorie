@@ -313,6 +313,25 @@ export function weeklyAverages(
   }));
 }
 
+/** Seven days of user-local yyyy-MM-dd dates, both ends included. */
+export type DayWindow = {start: string; end: string};
+
+/**
+ * Back-to-back seven-day windows before `today`, newest first: the seven days
+ * before today, then the seven before those, and so on, so the newest matches
+ * dailyRollingAverages. Today is left out since it's still being logged. Food's
+ * weekly trend and the Trends tab share these, so a week's intake and its
+ * weigh-ins cover the same days; weeklyAverages counts today instead, since a
+ * weigh-in is complete once logged.
+ */
+export function dayWindows(today: string, weeks = TREND_WEEKS): DayWindow[] {
+  const shift = (days: number) => format(subDays(parseISO(today), days), 'yyyy-MM-dd');
+  return Array.from({length: weeks}, (_, i) => ({
+    start: shift(ROLLING_AVERAGE_DAYS * (i + 1)),
+    end: shift(ROLLING_AVERAGE_DAYS * i + 1),
+  }));
+}
+
 /**
  * Average daily total of entries over the seven days before `today`, beside
  * the seven days before those. Today is left out since it's still being

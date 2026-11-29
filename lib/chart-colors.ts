@@ -5,6 +5,12 @@ export const macroColors: Record<string, string> = {
   'Saturated Fat': '#c2410c',
 };
 
+/** The Trends tab's two sources; see --chart-food in globals.css. */
+export const trendColors = {
+  food: 'var(--chart-food)',
+  weight: 'var(--chart-weight)',
+};
+
 // Validated together for CVD separation and contrast on light and dark cards.
 export const exerciseColors = {
   done: '#16a34a',

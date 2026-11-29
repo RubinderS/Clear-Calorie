@@ -1,6 +1,5 @@
-import {format, parseISO, subDays} from 'date-fns';
 import {averageNumbers, sumNumbers} from './decimal';
-import {ROLLING_AVERAGE_DAYS, TREND_WEEKS} from './body-metrics';
+import {dayWindows, TREND_WEEKS} from './body-metrics';
 
 // Weekly averages of what was eaten, for the food log's 7-day trend. Kept free
 // of the database so client components can import it.
@@ -27,14 +26,9 @@ export type FoodWeek = {
   avg: Nutrients | null;
 };
 
-const shift = (date: string, days: number) =>
-  format(subDays(parseISO(date), days), 'yyyy-MM-dd');
-
 /**
- * Back-to-back seven-day windows of average daily totals, newest first: the
- * seven days before `today`, then the seven before those, and so on, so the
- * newest matches dailyRollingAverages. Today is left out since it's still
- * being logged, and only days with entries count: a day with nothing logged
+ * Average daily totals for each of dayWindows, newest first. Today is left
+ * out since it's still being logged, and only days with entries count: a day with nothing logged
  * wasn't tracked, not zero. Empty windows older than the oldest entry are left
  * out. Dates are user-local yyyy-MM-dd.
  */
@@ -43,10 +37,7 @@ export function foodWeeklyAverages(
   today: string,
   weeks = TREND_WEEKS,
 ): FoodWeek[] {
-  const windows = Array.from({length: weeks}, (_, i) => ({
-    start: shift(today, ROLLING_AVERAGE_DAYS * (i + 1)),
-    end: shift(today, ROLLING_AVERAGE_DAYS * i + 1),
-  }));
+  const windows = dayWindows(today, weeks);
   const oldest = windows[windows.length - 1]?.start ?? today;
 
   const days = new Map<string, (Nutrients & {date: string})[]>();

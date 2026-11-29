@@ -1,13 +1,17 @@
 import {getServerSession} from 'next-auth/next';
 import {redirect} from 'next/navigation';
-import {format, subDays} from 'date-fns';
+import {format, parseISO, subDays} from 'date-fns';
 import {authOptions} from '@/lib/auth-options';
 import {isAiEnabled} from '@/lib/ai';
 import {getTodaysPlanStatus} from '@/lib/exercise-plan';
 import {countLogsByMetric, listBodyMetricsWithLogs} from '@/lib/data/body-metrics';
 import {listExerciseLogs} from '@/lib/data/exercise-logs';
 import {listFoodLogs} from '@/lib/data/food-logs';
+import {findGoals} from '@/lib/data/goals';
 import {listWeightLogs} from '@/lib/data/weight-logs';
+import {loadProfileSummary} from '@/lib/profile';
+import {combinedWeeks} from '@/lib/combined-trend';
+import {CombinedTrend} from '@/components/combined-trend';
 import {getTodayRange, getUserTimeZone, toZoned} from '@/lib/timezone';
 import {TogglerNav} from '@/components/ui/toggler';
 import {FoodLog} from '@/components/food-log';
@@ -29,6 +33,7 @@ const TABS = [
   {id: 'food', label: 'Food'},
   {id: 'exercise', label: 'Exercise'},
   {id: 'body', label: 'Body'},
+  {id: 'trends', label: 'Trends'},
 ] as const;
 
 type Tab = (typeof TABS)[number]['id'];
@@ -152,6 +157,53 @@ async function renderTab(
   const loggedAt = {gte: todayStart, lte: todayEnd};
   const today = format(toZoned(new Date(), timeZone), 'yyyy-MM-dd');
   const toDay = (date: Date) => format(toZoned(date, timeZone), 'yyyy-MM-dd');
+
+  if (tab === 'trends') {
+    // The trend's weeks before today, for food and weigh-ins alike, so each
+    // week's intake and weight cover the same days. A day extra, since days
+    // are bucketed by local date and a DST change can move the oldest day's
+    // midnight by an hour.
+    const range = {
+      gte: subDays(todayStart, TREND_WEEKS * ROLLING_AVERAGE_DAYS + 1),
+      lt: todayStart,
+    };
+    const yesterday = format(subDays(parseISO(today), 1), 'yyyy-MM-dd');
+    const [food, weights, withLogs, goals, profile] = await Promise.all([
+      listFoodLogs(userId, {loggedAt: range}),
+      listWeightLogs(userId, {loggedAt: range}),
+      listBodyMetricsWithLogs(userId, {activeOnly: true, takeEach: 1, history: range}),
+      findGoals(userId),
+      // Yesterday, as today's food is still being logged.
+      loadProfileSummary(userId, timeZone, yesterday),
+    ]);
+    const maintenance = profile && {
+      calories: profile.maintenance.maintenance,
+      isEstimate: profile.maintenance.isEstimate,
+    };
+    const weeks = combinedWeeks({
+      calories: food.map(({calories, loggedAt}) => ({value: calories, date: toDay(loggedAt)})),
+      weights: weights.map(({weight, loggedAt}) => ({value: weight, date: toDay(loggedAt)})),
+      metrics: Object.fromEntries(
+        withLogs.map(({id, history}) => [
+          id,
+          history.map(({value, loggedAt}) => ({value, date: toDay(loggedAt)})),
+        ]),
+      ),
+      today,
+      maintenance: maintenance?.calories ?? null,
+    });
+    return (
+      <CombinedTrend
+        weeks={weeks}
+        // Only metrics with something in the trend's range get a chart.
+        metrics={withLogs
+          .filter(({history}) => history.length > 0)
+          .map(toTrackedMetric)}
+        calorieGoal={goals?.calorieGoal ?? null}
+        maintenance={maintenance}
+      />
+    );
+  }
 
   if (tab === 'exercise') {
     const [entries, [first]] = await Promise.all([
