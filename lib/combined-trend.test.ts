@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {dayWindows} from './body-metrics';
-import {combinedWeeks, expectedWeeklyChange} from './combined-trend';
+import {combinedWeeks} from './combined-trend';
 import {foodWeeklyAverages} from './food-trend';
 
 const at = (date: string, value: number) => ({date, value});
@@ -12,12 +12,6 @@ test('day windows run back from yesterday, seven days each', () => {
     {start: '2026-10-05', end: '2026-10-11'},
     {start: '2026-09-28', end: '2026-10-04'},
   ]);
-});
-
-test('expected weekly change converts the daily balance at 7700 kcal per kg', () => {
-  assert.equal(expectedWeeklyChange(1900, 2450), -0.5);
-  assert.equal(expectedWeeklyChange(2550, 2000), 0.5);
-  assert.equal(expectedWeeklyChange(2000, 2000), 0);
 });
 
 test('combined weeks line up calories and weight on the same days', () => {
@@ -42,7 +36,6 @@ test('combined weeks line up calories and weight on the same days', () => {
     weights,
     metrics: {waist: [at('2026-10-15', 90), at('2026-10-14', 91)]},
     today: '2026-10-19',
-    maintenance: 2450,
     weeks: 5,
   });
 
@@ -54,8 +47,6 @@ test('combined weeks line up calories and weight on the same days', () => {
       foodDays: 2,
       weight: 80.5,
       weighIns: 2,
-      expectedChange: -0.5,
-      weightChange: -1.5,
       metrics: {waist: 90.5},
     },
     {
@@ -65,9 +56,6 @@ test('combined weeks line up calories and weight on the same days', () => {
       foodDays: 1,
       weight: 82,
       weighIns: 1,
-      expectedChange: expectedWeeklyChange(2200, 2450),
-      // The week before has no weigh-ins, so there's no change to show.
-      weightChange: null,
       metrics: {waist: null},
     },
     {
@@ -77,8 +65,6 @@ test('combined weeks line up calories and weight on the same days', () => {
       foodDays: 0,
       weight: null,
       weighIns: 0,
-      expectedChange: null,
-      weightChange: null,
       metrics: {waist: null},
     },
     {
@@ -88,8 +74,6 @@ test('combined weeks line up calories and weight on the same days', () => {
       foodDays: 1,
       weight: 84,
       weighIns: 1,
-      expectedChange: expectedWeeklyChange(2600, 2450),
-      weightChange: null,
       metrics: {waist: null},
     },
     // 2026-09-14 to 20 and older: nothing logged, left out.
@@ -114,13 +98,13 @@ test('combined weeks line up calories and weight on the same days', () => {
   );
 });
 
-test('combined weeks without maintenance or data', () => {
+test('combined weeks without weigh-ins or data', () => {
   const [week] = combinedWeeks({
     calories: [at('2026-10-18', 2000)],
     weights: [],
     today: '2026-10-19',
   });
-  assert.equal(week.expectedChange, null);
+  assert.equal(week.calories, 2000);
   assert.equal(week.weight, null);
   assert.deepEqual(combinedWeeks({calories: [], weights: [], today: '2026-10-19'}), []);
 });

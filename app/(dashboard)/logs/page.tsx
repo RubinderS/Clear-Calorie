@@ -176,10 +176,6 @@ async function renderTab(
       // Yesterday, as today's food is still being logged.
       loadProfileSummary(userId, timeZone, yesterday),
     ]);
-    const maintenance = profile && {
-      calories: profile.maintenance.maintenance,
-      isEstimate: profile.maintenance.isEstimate,
-    };
     const weeks = combinedWeeks({
       calories: food.map(({calories, loggedAt}) => ({value: calories, date: toDay(loggedAt)})),
       weights: weights.map(({weight, loggedAt}) => ({value: weight, date: toDay(loggedAt)})),
@@ -190,7 +186,6 @@ async function renderTab(
         ]),
       ),
       today,
-      maintenance: maintenance?.calories ?? null,
     });
     return (
       <CombinedTrend
@@ -200,7 +195,7 @@ async function renderTab(
           .filter(({history}) => history.length > 0)
           .map(toTrackedMetric)}
         calorieGoal={goals?.calorieGoal ?? null}
-        maintenance={maintenance}
+        maintenance={profile?.maintenance.maintenance ?? null}
       />
     );
   }
