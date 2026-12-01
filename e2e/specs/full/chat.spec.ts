@@ -1,8 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import {test, expect} from '../../fixtures/test';
 import {seedExerciseGoal, seedFood} from '../../fixtures/db';
 import {FOOD_ESTIMATE} from '../../mocks/data';
+import {openQuickLog} from '../../fixtures/ui';
 
 function coach(page: Page) {
   const panel = page.getByRole('dialog', {name: 'Coach'});
@@ -245,6 +246,50 @@ test.describe('desktop drawer', () => {
       .analyze();
     expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
   });
+
+  /** Whether `inner` lies wholly within `outer` on screen. */
+  async function within(inner: Locator, outer: Locator) {
+    const [a, b] = await Promise.all([inner.boundingBox(), outer.boundingBox()]);
+    if (!a || !b) return false;
+    return (
+      a.x >= b.x && a.y >= b.y && a.x + a.width <= b.x + b.width && a.y + a.height <= b.y + b.height
+    );
+  }
+
+  for (const [width, height] of [[1280, 720], [1920, 1080]]) {
+    test(`CHAT-UI-12 the big screen's timer and coach stay inside the card at ${width}x${height}`, async ({
+      authedPage: page,
+      db,
+      user,
+    }) => {
+      await page.setViewportSize({width, height});
+      await seedExerciseGoal(db, user.id, {name: 'Push-up', catalogId: 'push-up', sets: 1, reps: 10});
+      await page.goto('/dashboard');
+      const panel = await openQuickLog(page, 'exercise');
+      await panel.getByRole('button', {name: 'Big screen'}).click();
+      const frame = panel.locator('[data-big-screen]');
+      const timer = frame.getByRole('button', {name: 'Timer'});
+      const askCoach = frame.getByRole('button', {name: 'Ask coach'});
+
+      await frame.getByRole('button', {name: 'Start Push-up'}).click();
+      const workout = frame.locator('[data-workout]');
+      await expect(workout).toBeVisible();
+      for (const button of [timer, askCoach]) {
+        await expect.poll(() => within(button, workout)).toBe(true);
+      }
+
+      // The log review after it, too, with the coach open beside it.
+      await frame.getByRole('button', {name: 'Just log it'}).click();
+      const review = frame.locator('[data-log-review]');
+      await expect(review).toBeVisible();
+      for (const button of [timer, askCoach]) {
+        await expect.poll(() => within(button, review)).toBe(true);
+      }
+      await askCoach.click();
+      await expect(frame.getByRole('region', {name: 'Coach'})).toBeVisible();
+      await expect.poll(() => within(timer, review)).toBe(true);
+    });
+  }
 });
 
 test.describe('mobile', () => {

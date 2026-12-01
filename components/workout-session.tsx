@@ -582,7 +582,7 @@ function WithAnimation({
           maxHeightClassName={
             big
               ? // As tall as the window allows, leaving room for the title, areas and notes.
-                '[&>*]:max-h-[calc(100dvh/var(--big-zoom)_-_15rem)]'
+                '[&>*]:max-h-[calc(100dvh/var(--big-zoom)_-_18rem)]'
               : maxHeightClassName
           }
           dimmed={dimmed}
@@ -1302,7 +1302,7 @@ function ActiveWorkout({
           className={cn(
             'size-32 min-[380px]:size-36 md:size-52',
             // As big as the window's height leaves room for, beside the other controls.
-            big && 'md:size-[clamp(9rem,calc(100dvh/var(--big-zoom)_-_33rem),18rem)]',
+            big && 'md:size-[clamp(9rem,calc(100dvh/var(--big-zoom)_-_36rem),18rem)]',
           )}
           indicatorClassName={
             step.kind === 'rest' ? 'text-sky-500' : 'text-primary'

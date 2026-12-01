@@ -18,6 +18,7 @@ import {
   ExerciseHowTo,
 } from '@/components/exercise-animation';
 import {DaySwapControl} from '@/components/day-swap';
+import {DOCK_STRIP} from '@/components/exercise-dock';
 import {GoalNotes} from '@/components/goal-notes';
 import {SequenceTag} from '@/components/sequence-steps-field';
 import {Button} from '@/components/ui/button';
@@ -185,7 +186,8 @@ export function TodaysExercisePlan({
         ? workout.goal
         : {...workout.goal, notes: workout.notes};
     return (
-      <Card data-workout>
+      // On the big screen it fills the window, with room for the dock in its corner.
+      <Card data-workout className={big ? `flex-1 ${DOCK_STRIP}` : undefined}>
         {/* Less padding on phones, so the whole workout fits on screen. */}
         <CardHeader className="pr-14 max-md:p-4 max-md:pr-14">
           <CardTitle className="truncate">{workout.goal.name}</CardTitle>
@@ -214,7 +216,7 @@ export function TodaysExercisePlan({
   if (review) {
     const entry = exerciseCatalog.get(review.goal.catalogId);
     return (
-      <Card data-log-review>
+      <Card data-log-review className={big ? `flex-1 ${DOCK_STRIP}` : undefined}>
         <CardHeader className="pr-14">
           <CardTitle className="truncate">{review.goal.name}</CardTitle>
           <CardDescription>Check what you did, then log it</CardDescription>
@@ -230,7 +232,7 @@ export function TodaysExercisePlan({
                 className="mx-auto w-full max-w-sm md:max-w-none"
                 maxHeightClassName={
                   big
-                    ? '[&>*]:max-h-[calc((100dvh_-_12rem)/var(--big-zoom))]'
+                    ? '[&>*]:max-h-[calc((100dvh_-_12rem)/var(--big-zoom)_-_3rem)]'
                     : '[&>*]:max-h-[min(30vh,14rem)] md:[&>*]:max-h-[min(55vh,26rem)]'
                 }
               />

@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState, type CSSProperties} from 'react';
 import Link from 'next/link';
 import {Dumbbell, List, PersonStanding, Plus, Utensils, X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
@@ -262,7 +262,12 @@ function ExercisePanel({
   // Both wrappers are always there, so toggling the big screen restarts nothing.
   return (
     <BigScreenProvider value={bigScreen}>
-      <div data-big-screen={big || undefined} className={cn('group', big && BIG_SCREEN_FRAME)}>
+      <div
+        data-big-screen={big || undefined}
+        className={cn('group', big && BIG_SCREEN_FRAME)}
+        // The dock, outside the zoom, places itself by it (see ExerciseDock).
+        style={zoomStyle && ({'--big-zoom': zoomStyle.zoom} as CSSProperties)}
+      >
         {/* Closes the whole panel, as Escape on the plan does, not just the big screen. */}
         {big && (
           <button
@@ -274,7 +279,16 @@ function ExercisePanel({
             <X className="size-5" />
           </button>
         )}
-        <div className={cn('space-y-4', big && 'p-6')} style={zoomStyle}>
+        {/* On the big screen a workout or log fills the window, keeping the
+            dock inside its card; the plan leaves room below for the dock. */}
+        <div
+          className={cn(
+            'space-y-4',
+            big &&
+              'flex min-h-[calc(100dvh/var(--big-zoom))] flex-col gap-4 space-y-0 p-6 pb-20 has-data-log-review:pb-6 has-data-workout:pb-6',
+          )}
+          style={zoomStyle}
+        >
           {hasPlan && (
             <TodaysExercisePlan
               goals={goals}
@@ -292,8 +306,12 @@ function ExercisePanel({
           )}
           {/* A rest day can take another day's workout this week. */}
           {!hasPlan && <DaySwapControl className="px-6 pt-6" />}
+          {/* On the big screen a log review keeps the window to itself too. */}
           {showCustom ? (
-            <div ref={customRef} className="group-has-data-workout:hidden">
+            <div
+              ref={customRef}
+              className={cn('group-has-data-workout:hidden', big && 'group-has-data-log-review:hidden')}
+            >
               <ExerciseForm
                 // Once ticked off, a planned exercise can be logged again as an extra.
                 plannedNames={goals
@@ -304,7 +322,12 @@ function ExercisePanel({
               />
             </div>
           ) : (
-            <div className="px-6 pb-6 group-has-data-workout:hidden">
+            <div
+              className={cn(
+                'px-6 pb-6 group-has-data-workout:hidden',
+                big && 'group-has-data-log-review:hidden',
+              )}
+            >
               <Button
                 variant="outline"
                 className="h-11 w-full"
@@ -316,7 +339,7 @@ function ExercisePanel({
             </div>
           )}
         </div>
-        <ExerciseDock big={big} />
+        <ExerciseDock big={big} inCard />
       </div>
     </BigScreenProvider>
   );
