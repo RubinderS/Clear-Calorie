@@ -746,7 +746,9 @@ test('WO-17 a whole workout on the big screen, from the plan to the log', async 
   for (const control of [c.voice, c.music, c.tempo, c.slower, c.moreReps]) {
     await expect(control).toBeVisible();
   }
-  await expect(workout.getByRole('button', {name: 'Exit big screen'})).toBeVisible();
+  // Its only way out is the close button: there's no button back to the regular view.
+  await expect(frame.getByRole('button', {name: 'Close'})).toBeVisible();
+  await expect(workout.getByRole('button', {name: /big screen/i})).toHaveCount(0);
   // Everything fits in the window, notes included, with nothing to scroll.
   await expect.poll(() => fitsWithoutScrolling(frame)).toBe(true);
   await c.cuesOff.click();
@@ -761,8 +763,8 @@ test('WO-17 a whole workout on the big screen, from the plan to the log', async 
   await c.moreReps.click();
   await expect(c.detail).toHaveText('11 reps');
 
-  // Leaving it closes nothing, and the workout keeps going.
-  await workout.getByRole('button', {name: 'Exit big screen'}).click();
+  // Leaving it with F11 closes nothing, and the workout keeps going.
+  await page.keyboard.press('F11');
   await expect(frame).toHaveCount(0);
   await expect(c.step).toHaveText('Set 1 of 2');
   await expect(c.detail).toHaveText('11 reps');
@@ -776,7 +778,7 @@ test('WO-17 a whole workout on the big screen, from the plan to the log', async 
   await expect(c.step).toHaveText('Set 2 of 2');
   await c.next.click();
   const review = panel.locator('[data-log-review]');
-  await expect(review.getByRole('button', {name: 'Exit big screen'})).toBeVisible();
+  await expect(frame.getByRole('button', {name: 'Close'})).toBeVisible();
   await review.getByRole('button', {name: 'Done'}).click();
   // The workout's over, so the page can run on its own clock again.
   await page.clock.resume();
@@ -868,5 +870,21 @@ test('WO-17 Escape off the big screen closes the exercise, not the plan', async 
   await expect(panel.getByRole('button', {name: 'Start Push-up'})).toBeVisible();
   // From the plan, Escape closes the panel as usual.
   await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+});
+
+test('WO-17 the big screen close button closes the whole panel, mid-workout too', async ({
+  authedPage: page,
+  db,
+  user,
+}) => {
+  await seedExerciseGoal(db, user.id, {name: 'Push-up', catalogId: 'push-up', sets: 2, reps: 10});
+  const {panel, workout} = await startGoal(page, 'Push-up');
+  await workout.getByRole('button', {name: 'Big screen'}).click();
+  const frame = panel.locator('[data-big-screen]');
+  await expect(frame).toBeVisible();
+  // The dialog's own close button, covered by the big screen, is hidden for this one.
+  await expect(panel.getByRole('button', {name: 'Close'})).toHaveCount(1);
+  await frame.getByRole('button', {name: 'Close'}).click();
   await expect(panel).toBeHidden();
 });

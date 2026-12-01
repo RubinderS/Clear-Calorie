@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
   type CSSProperties,
 } from 'react';
-import {Maximize2, Minimize2} from 'lucide-react';
+import {Maximize2} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {cn} from '@/lib/utils';
 import {COACH_PANEL_ATTR} from '@/components/chat/coach-provider';
@@ -169,21 +169,23 @@ export function useBigScreenZoom(big: boolean): CSSProperties | undefined {
   return big ? ({zoom, '--big-zoom': zoom} as CSSProperties) : undefined;
 }
 
-/** Turns the big screen on or off; desktop only. */
+/**
+ * Turns the big screen on; desktop only. The big screen has no button back
+ * to the regular view: its close button closes the window, and F11 toggles.
+ */
 export function BigScreenToggle({className}: {className?: string}) {
   const state = useContext(BigScreenContext);
-  if (!state) return null;
-  const {big, setBig} = state;
+  if (!state || state.big) return null;
   return (
     <Button
       type="button"
       variant="ghost"
       size="sm"
       className={cn('max-md:hidden', className)}
-      onClick={() => setBig(!big)}
+      onClick={() => state.setBig(true)}
     >
-      {big ? <Minimize2 /> : <Maximize2 />}
-      {big ? 'Exit big screen' : 'Big screen'}
+      <Maximize2 />
+      Big screen
     </Button>
   );
 }

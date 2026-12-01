@@ -2,7 +2,7 @@
 
 import {useEffect, useRef, useState} from 'react';
 import Link from 'next/link';
-import {Dumbbell, List, PersonStanding, Plus, Utensils} from 'lucide-react';
+import {Dumbbell, List, PersonStanding, Plus, Utensils, X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {Dialog} from '@/components/ui/dialog';
 import {ExerciseDock} from '@/components/exercise-dock';
@@ -133,7 +133,8 @@ export function LogDialog({
         open={panel === 'exercise'}
         onClose={onClose}
         label="Log exercise"
-        className="md:max-w-3xl lg:max-w-4xl md:has-data-workout:max-w-5xl lg:has-data-workout:max-w-6xl"
+        // On the big screen, which covers the dialog's own close button, the panel shows its own.
+        className="md:max-w-3xl lg:max-w-4xl md:has-data-workout:max-w-5xl lg:has-data-workout:max-w-6xl has-data-big-screen:*:data-dialog-close:hidden"
       >
         <ExercisePanel
           goals={plannedExercises}
@@ -262,6 +263,17 @@ function ExercisePanel({
   return (
     <BigScreenProvider value={bigScreen}>
       <div data-big-screen={big || undefined} className={cn('group', big && BIG_SCREEN_FRAME)}>
+        {/* Closes the whole panel, as Escape on the plan does, not just the big screen. */}
+        {big && (
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            className="fixed right-8 top-8 z-40 rounded-lg p-2 text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring group-has-data-coach-panel:right-113"
+          >
+            <X className="size-5" />
+          </button>
+        )}
         <div className={cn('space-y-4', big && 'p-6')} style={zoomStyle}>
           {hasPlan && (
             <TodaysExercisePlan

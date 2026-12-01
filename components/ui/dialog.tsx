@@ -57,6 +57,7 @@ export function Dialog({
       <button
         type="button"
         aria-label="Close"
+        data-dialog-close
         onClick={onClose}
         className="absolute right-3 top-3 z-20 rounded-lg p-2 text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
