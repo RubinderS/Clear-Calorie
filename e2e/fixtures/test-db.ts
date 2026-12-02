@@ -31,6 +31,7 @@ export type Delegate<R> = {
 export type TestDb = {
   user: Delegate<T.User>;
   verificationToken: Delegate<T.VerificationToken>;
+  apiToken: Delegate<T.ApiToken>;
   foodLog: Delegate<T.FoodLog>;
   savedFoodItem: Delegate<T.SavedFoodItem>;
   exerciseLog: Delegate<T.ExerciseLog>;
@@ -144,6 +145,7 @@ function delegate<R>(model: AnyModel): Delegate<R> {
 const NAMES: Record<Exclude<keyof TestDb, 'connection'>, keyof Models> = {
   user: 'User',
   verificationToken: 'VerificationToken',
+  apiToken: 'ApiToken',
   foodLog: 'FoodLog',
   savedFoodItem: 'SavedFoodItem',
   exerciseLog: 'ExerciseLog',

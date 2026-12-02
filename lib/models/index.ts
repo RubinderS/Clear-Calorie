@@ -56,6 +56,16 @@ verificationTokenSchema.index({identifier: 1, token: 1}, {unique: true});
 // MongoDB deletes tokens about a minute after they expire.
 verificationTokenSchema.index({expires: 1}, {expireAfterSeconds: 0});
 
+const apiTokenSchema = schema<T.ApiToken>('api_tokens', {
+  userId: ref,
+  name: {type: String, required: true},
+  tokenHash: {type: String, required: true},
+  prefix: {type: String, required: true},
+  lastUsedAt: optional(Date),
+});
+apiTokenSchema.index({tokenHash: 1}, {unique: true});
+apiTokenSchema.index({userId: 1, createdAt: 1});
+
 const nutrition = {
   name: {type: String, required: true},
   calories: {type: Number, required: true},
@@ -309,6 +319,7 @@ chatActionSchema.index({userId: 1});
 const SCHEMAS = {
   User: userSchema,
   VerificationToken: verificationTokenSchema,
+  ApiToken: apiTokenSchema,
   FoodLog: foodLogSchema,
   SavedFoodItem: savedFoodItemSchema,
   ExerciseLog: exerciseLogSchema,

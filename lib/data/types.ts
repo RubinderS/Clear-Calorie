@@ -23,6 +23,22 @@ export type VerificationToken = {
   expires: Date;
 };
 
+/** A personal access token for the MCP endpoint (/api/mcp). */
+export type ApiToken = {
+  id: string;
+  userId: string;
+  // What the user called it, e.g. "Laptop"
+  name: string;
+  // SHA-256 of the token, hex; the token itself is shown once and never stored
+  tokenHash: string;
+  // The token's first characters, so the user can tell tokens apart
+  prefix: string;
+  // Updated at most once a minute
+  lastUsedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 export type FoodLog = {
   id: string;
   userId: string;

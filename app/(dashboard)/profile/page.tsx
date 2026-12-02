@@ -2,12 +2,13 @@ import {format, parseISO, subDays} from 'date-fns';
 import {getServerSession} from 'next-auth/next';
 import {redirect} from 'next/navigation';
 import {authOptions} from '@/lib/auth-options';
+import {listApiTokens} from '@/lib/data/api-tokens';
 import {findLatestBodyFat} from '@/lib/data/body-metrics';
 import {findGoals} from '@/lib/data/goals';
 import {findProfile} from '@/lib/data/profiles';
 import {findLatestWeightLog} from '@/lib/data/weight-logs';
 import {isAiEnabled} from '@/lib/ai';
-import {getTodayDate, getUserTimeZone} from '@/lib/timezone';
+import {getTodayDate, getUserTimeZone, toZoned} from '@/lib/timezone';
 import {loadProfileSummary} from '@/lib/profile';
 import {ageFromBirthYear} from '@/lib/tdee';
 import {ProfileForm} from '@/components/profile-form';
@@ -15,6 +16,7 @@ import {MaintenanceSummary} from '@/components/maintenance-summary';
 import {FoodGoalsForm} from '@/components/food-goals-form';
 import {FoodPreferencesForm} from '@/components/food-preferences-form';
 import {FoodDefaultsForm} from '@/components/food-defaults-form';
+import {McpAccessCard} from '@/components/mcp-access-card';
 
 export default async function ProfilePage() {
   const session = await getServerSession(authOptions);
@@ -25,7 +27,7 @@ export default async function ProfilePage() {
   const today = getTodayDate(timeZone);
   const yesterday = format(subDays(parseISO(today), 1), 'yyyy-MM-dd');
 
-  const [profile, latestWeight, latestBodyFat, goal, summary] = await Promise.all([
+  const [profile, latestWeight, latestBodyFat, goal, summary, apiTokens] = await Promise.all([
     findProfile(userId),
     findLatestWeightLog(userId),
     findLatestBodyFat(userId),
@@ -33,7 +35,9 @@ export default async function ProfilePage() {
     // Today's food is still being logged, so the adaptive TDEE stops at
     // yesterday; weight is the latest weigh-in, today's included.
     loadProfileSummary(userId, timeZone, yesterday, new Date()),
+    listApiTokens(userId),
   ]);
+  const formatDay = (date: Date) => format(toZoned(date, timeZone), 'd MMM yyyy');
 
   const aiEnabled = isAiEnabled();
   const foodGoalsForm = <FoodGoalsForm goals={goal} aiEnabled={aiEnabled} />;
@@ -87,6 +91,15 @@ export default async function ProfilePage() {
               <FoodDefaultsForm foodDefaults={goal?.foodDefaults ?? null} />
             </>
           )}
+          <McpAccessCard
+            tokens={apiTokens.map((token) => ({
+              id: token.id,
+              name: token.name,
+              prefix: token.prefix,
+              created: formatDay(token.createdAt),
+              lastUsed: token.lastUsedAt && formatDay(token.lastUsedAt),
+            }))}
+          />
         </div>
         {!summary && foodGoalsForm}
       </div>

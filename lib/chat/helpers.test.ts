@@ -34,6 +34,14 @@ test('limits long ranges to the most recent days', () => {
   assert.equal(truncated, true);
 });
 
+test('takes a longer limit when given one', () => {
+  const {dates, truncated} = resolveDates({from: '2025-10-19'}, today, 7, 366);
+  assert.equal(dates.length, 366);
+  assert.equal(dates[0], '2025-10-19');
+  assert.equal(truncated, false);
+  assert.equal(resolveDates({from: '2025-01-01'}, today, 7, 366).truncated, true);
+});
+
 test('steps across month boundaries one day at a time', () => {
   const {dates} = resolveDates({from: '2026-09-29', to: '2026-10-06'}, today);
   assert.deepEqual(dates, [

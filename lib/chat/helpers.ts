@@ -18,13 +18,14 @@ function isValidDate(value: string) {
 /**
  * The user-local yyyy-MM-dd dates from `from` to `to` inclusive. `to`
  * defaults to today and is never later than today; `from` defaults to
- * `defaultDays` before `to`. Ranges longer than MAX_RANGE_DAYS keep the most
+ * `defaultDays` before `to`. Ranges longer than `maxDays` keep the most
  * recent days. Throws a message for the model on bad input.
  */
 export function resolveDates(
   {from, to}: {from?: string; to?: string},
   today: string,
   defaultDays = 7,
+  maxDays = MAX_RANGE_DAYS,
 ): {dates: string[]; truncated: boolean} {
   if (from && !isValidDate(from)) throw new ToolInputError(`Invalid "from" date: ${from}`);
   if (to && !isValidDate(to)) throw new ToolInputError(`Invalid "to" date: ${to}`);
@@ -35,9 +36,9 @@ export function resolveDates(
   if (start > end) throw new ToolInputError('"from" must not be after "to" or today');
 
   const span = differenceInCalendarDays(parseISO(end), parseISO(start)) + 1;
-  const truncated = span > MAX_RANGE_DAYS;
+  const truncated = span > maxDays;
   const first = truncated
-    ? format(subDays(parseISO(end), MAX_RANGE_DAYS - 1), 'yyyy-MM-dd')
+    ? format(subDays(parseISO(end), maxDays - 1), 'yyyy-MM-dd')
     : start;
 
   const dates: string[] = [];

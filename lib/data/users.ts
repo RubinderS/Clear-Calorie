@@ -68,6 +68,7 @@ export async function deleteUserData(userId: string) {
       models.WeeklyReport,
       models.ChatThread,
       models.ChatAction,
+      models.ApiToken,
     ].map((model) => (model as typeof models.FoodLog).deleteMany({userId})),
   );
   await models.User.deleteOne({_id: userId});

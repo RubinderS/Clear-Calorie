@@ -59,7 +59,12 @@ import {
   computeDailyBreakdown,
   computeWeekMetrics,
 } from '@/lib/weekly-report-metrics';
-import {ToolInputError, resolveDates, resolveLogDate} from './helpers';
+import {
+  MAX_RANGE_DAYS,
+  ToolInputError,
+  resolveDates,
+  resolveLogDate,
+} from './helpers';
 import {
   buildCatalogLinks,
   buildPlanChange,
@@ -74,7 +79,14 @@ import {
   type ChatActionView,
 } from './view';
 
-export type ToolContext = {userId: string; timeZone: string; threadId: string};
+export type ToolContext = {
+  userId: string;
+  timeZone: string;
+  /** The chat the call came from; proposals need one, lookups don't. */
+  threadId?: string;
+  /** Longest date range a lookup reads; defaults to MAX_RANGE_DAYS. */
+  maxRangeDays?: number;
+};
 
 export type ToolOutcome = {result: unknown; action?: ChatActionView};
 
@@ -127,9 +139,9 @@ function rangeBounds(dates: string[], timeZone: string) {
 /** Most log entries one tool call returns; the newest are kept. */
 const MAX_LOG_ROWS = 300;
 
-function rangeNote(truncated: boolean, capped = false) {
+function rangeNote(truncated: boolean, capped = false, maxDays = MAX_RANGE_DAYS) {
   const notes = [
-    truncated && 'The range was limited to the most recent 90 days.',
+    truncated && `The range was limited to the most recent ${maxDays} days.`,
     capped &&
       `Only the most recent ${MAX_LOG_ROWS} entries are included. Ask for a shorter range for older ones.`,
   ].filter(Boolean);
@@ -166,6 +178,7 @@ async function createAction(
   entry: unknown,
   {note, date, time}: Omit<ActionPayload, 'entry'> = {},
 ) {
+  if (!ctx.threadId) throw new Error('Proposals need a chat thread.');
   const action = await createChatAction({
     threadId: ctx.threadId,
     userId: ctx.userId,
@@ -253,14 +266,14 @@ export const TOOLS = {
     status: 'Adding up your daily totals',
     schema: rangeSchema,
     parameters: rangeParameters(7),
-    async run(args, {userId, timeZone}) {
-      const {dates, truncated} = resolveDates(args, getTodayDate(timeZone));
+    async run(args, {userId, timeZone, maxRangeDays}) {
+      const {dates, truncated} = resolveDates(args, getTodayDate(timeZone), 7, maxRangeDays);
       const {goals} = await getReportGoals(userId);
       const {input} = await loadWeekInput(userId, dates, timeZone, goals);
       const metrics = computeWeekMetrics(input);
       return {
         result: {
-          ...rangeNote(truncated),
+          ...rangeNote(truncated, false, maxRangeDays),
           goals,
           days: computeDailyBreakdown(input),
           summary: metrics,
@@ -282,8 +295,8 @@ export const TOOLS = {
         search: {type: 'string', description: 'Only foods whose name contains this text'},
       },
     },
-    async run(args, {userId, timeZone}) {
-      const {dates, truncated} = resolveDates(args, getTodayDate(timeZone));
+    async run(args, {userId, timeZone, maxRangeDays}) {
+      const {dates, truncated} = resolveDates(args, getTodayDate(timeZone), 7, maxRangeDays);
       // Newest first, so a cap or a cut-off result drops the oldest.
       const entries = await listFoodLogs(userId, {
         loggedAt: rangeBounds(dates, timeZone),
@@ -292,7 +305,7 @@ export const TOOLS = {
       });
       return {
         result: {
-          ...rangeNote(truncated, entries.length === MAX_LOG_ROWS),
+          ...rangeNote(truncated, entries.length === MAX_LOG_ROWS, maxRangeDays),
           order: 'newest first',
           count: entries.length,
           entries: entries.map((entry) => ({
@@ -319,15 +332,15 @@ export const TOOLS = {
     status: 'Looking up your workouts',
     schema: rangeSchema,
     parameters: rangeParameters(14),
-    async run(args, {userId, timeZone}) {
-      const {dates, truncated} = resolveDates(args, getTodayDate(timeZone), 14);
+    async run(args, {userId, timeZone, maxRangeDays}) {
+      const {dates, truncated} = resolveDates(args, getTodayDate(timeZone), 14, maxRangeDays);
       const entries = await listExerciseLogs(userId, {
         loggedAt: rangeBounds(dates, timeZone),
         take: MAX_LOG_ROWS,
       });
       return {
         result: {
-          ...rangeNote(truncated, entries.length === MAX_LOG_ROWS),
+          ...rangeNote(truncated, entries.length === MAX_LOG_ROWS, maxRangeDays),
           order: 'newest first',
           weightUnit: 'kg',
           entries: entries.map((entry) => ({
@@ -427,8 +440,8 @@ export const TOOLS = {
     status: 'Looking up your weight',
     schema: rangeSchema,
     parameters: rangeParameters(30),
-    async run(args, {userId, timeZone}) {
-      const {dates, truncated} = resolveDates(args, getTodayDate(timeZone), 30);
+    async run(args, {userId, timeZone, maxRangeDays}) {
+      const {dates, truncated} = resolveDates(args, getTodayDate(timeZone), 30, maxRangeDays);
       const todayStart = getTodayRange(timeZone).start;
       const [entries, recent] = await Promise.all([
         listWeightLogs(userId, {
@@ -443,7 +456,7 @@ export const TOOLS = {
       );
       return {
         result: {
-          ...rangeNote(truncated, entries.length === MAX_LOG_ROWS),
+          ...rangeNote(truncated, entries.length === MAX_LOG_ROWS, maxRangeDays),
           order: 'newest first',
           unit: 'kg',
           rolling7DayAverage: rolling.avg,
@@ -463,8 +476,8 @@ export const TOOLS = {
     status: 'Looking up your measurements',
     schema: rangeSchema,
     parameters: rangeParameters(30),
-    async run(args, {userId, timeZone}) {
-      const {dates, truncated} = resolveDates(args, getTodayDate(timeZone), 30);
+    async run(args, {userId, timeZone, maxRangeDays}) {
+      const {dates, truncated} = resolveDates(args, getTodayDate(timeZone), 30, maxRangeDays);
       const metrics = await listBodyMetricsWithLogs(userId, {
         activeOnly: true,
         loggedAt: rangeBounds(dates, timeZone),
@@ -472,7 +485,7 @@ export const TOOLS = {
       });
       return {
         result: {
-          ...rangeNote(truncated),
+          ...rangeNote(truncated, false, maxRangeDays),
           order: 'newest first',
           metrics: metrics.map((metric) => ({
             id: metric.id,

@@ -54,6 +54,16 @@ export const chatRateLimit = redis
     })
   : noOpRateLimit;
 
+// MCP clients make several lookups per question, so the budget is generous.
+export const mcpRateLimit = redis
+  ? new Ratelimit({
+      redis,
+      limiter: Ratelimit.slidingWindow(300, '10 m'),
+      analytics: true,
+      prefix: '@upstash/ratelimit/mcp',
+    })
+  : noOpRateLimit;
+
 export async function rateLimitByIp(
   request: Request,
   limiter: Ratelimit | typeof noOpRateLimit = authRateLimit,

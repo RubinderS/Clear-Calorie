@@ -39,6 +39,9 @@ and get an AI-written review of your week, all on your own server.
   on, and up to three goals for the coming week that the next report follows up.
 - **💬 AI coach.** Chat about your own data. The coach looks up your logs,
   plan, weight and reports, and can propose entries for you to confirm.
+- **🔌 Claude Code access (MCP).** Connect Claude Code or any MCP client with
+  a personal token and have it analyse your logs, plan, weight and reports.
+  Read-only, and it works without configuring an AI service.
 - **🌗 Light and dark themes**, with layouts built for both desktop and mobile.
 
 The AI features work with any OpenAI-compatible API (OpenAI, OpenRouter, Groq,
@@ -140,6 +143,31 @@ limiting (Upstash) and verification emails (Resend).
 > The bundled MongoDB needs a CPU with AVX (x86) or ARMv8.2 (ARM). On older
 > hardware such as a Raspberry Pi 4, point `DATABASE_URL` at an external
 > MongoDB 4.4.
+
+## 🔌 Claude Code (MCP)
+
+ClearCalorie serves a read-only [MCP](https://modelcontextprotocol.io) server
+at `/api/mcp`, so Claude Code (or any MCP client) can look at your data and do
+the analysis.
+
+1. Open **Profile → Claude Code access (MCP)**, name a token and create it.
+   The token is shown once; only a hash is stored.
+2. Run the command shown with it, e.g.
+
+   ```bash
+   claude mcp add --transport http clearcalorie https://your-host/api/mcp      --header "Authorization: Bearer cc_…"
+   ```
+
+3. Ask Claude things like *"compare my protein on training days and rest days
+   over the last 3 months"* or *"how does my weekly weight change follow my
+   calorie average?"*
+
+The tools are the AI coach's lookups: profile and goals, daily totals, food
+and exercise logs, the exercise plan, weight, body measurements, weekly
+reports and the exercise catalog. One call reads up to 366 days, and dates are
+days in your timezone (as last seen by the app). Revoke a token on the same
+card to cut its access. Use HTTPS when the server is reachable beyond your own
+network, since the token travels in a header.
 
 ## ⚙️ Configuration
 
