@@ -268,13 +268,15 @@ function ExercisePanel({
         // The dock, outside the zoom, places itself by it (see ExerciseDock).
         style={zoomStyle && ({'--big-zoom': zoomStyle.zoom} as CSSProperties)}
       >
-        {/* Closes the whole panel, as Escape on the plan does, not just the big screen. */}
+        {/* Closes the whole panel, as Escape on the plan does, not just the big screen.
+            Inside the card's corner, as the dialog's own close sits in its: the
+            frame's zoomed padding (p-6) to the card's edge, then the dialog's 0.75rem. */}
         {big && (
           <button
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="fixed right-8 top-8 z-40 rounded-lg p-2 text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring group-has-data-coach-panel:right-113"
+            className="fixed right-[calc(1.5rem*var(--big-zoom)+0.75rem)] top-[calc(1.5rem*var(--big-zoom)+0.75rem)] z-40 rounded-lg p-2 text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring group-has-data-coach-panel:right-[calc(420px+1.5rem*var(--big-zoom)+0.75rem)]"
           >
             <X className="size-5" />
           </button>
