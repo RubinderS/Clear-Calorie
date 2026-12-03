@@ -1,6 +1,6 @@
 'use client';
 
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {Check, Copy, KeyRound} from 'lucide-react';
 import {Button} from '@/components/ui/button';
@@ -19,24 +19,71 @@ export type McpTokenView = {
 
 type CreatedToken = {name: string; token: string};
 
-function CopyBlock({label, text}: {label: string; text: string}) {
-  const [copied, setCopied] = useState(false);
-
-  async function copy() {
+/**
+ * `navigator.clipboard` only exists on secure contexts (HTTPS or localhost), so a
+ * self-hosted instance opened over plain HTTP on the LAN needs the legacy path.
+ */
+async function copyText(text: string): Promise<boolean> {
+  if (window.isSecureContext && navigator.clipboard) {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      return true;
     } catch {
-      // Clipboard blocked (e.g. plain HTTP); the text can still be selected.
+      // Fall through to the legacy copy.
     }
   }
+
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.top = '0';
+  textarea.style.left = '0';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+  textarea.setSelectionRange(0, text.length);
+  try {
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    document.body.removeChild(textarea);
+  }
+}
+
+function CopyBlock({label, text}: {label: string; text: string}) {
+  const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const codeRef = useRef<HTMLElement>(null);
+
+  async function copy() {
+    if (await copyText(text)) {
+      setStatus('copied');
+      setTimeout(() => setStatus('idle'), 2000);
+      return;
+    }
+    // Couldn't copy: select the text so one Ctrl+C / Cmd+C does it.
+    const node = codeRef.current;
+    const selection = window.getSelection();
+    if (node && selection) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    setStatus('failed');
+  }
+
+  const copied = status === 'copied';
 
   return (
     <div className="space-y-1">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <div className="flex items-start gap-2">
-        <code className="min-w-0 flex-1 break-all rounded-lg border border-input bg-muted/40 px-3 py-2 font-mono text-xs">
+        <code
+          ref={codeRef}
+          className="min-w-0 flex-1 break-all rounded-lg border border-input bg-muted/40 px-3 py-2 font-mono text-xs"
+        >
           {text}
         </code>
         <Button
@@ -49,6 +96,12 @@ function CopyBlock({label, text}: {label: string; text: string}) {
           {copied ? <Check /> : <Copy />}
         </Button>
       </div>
+      {status === 'failed' && (
+        <p role="alert" className="text-xs text-muted-foreground">
+          Couldn&apos;t copy automatically. The text is selected, so press Ctrl+C
+          (Cmd+C on Mac).
+        </p>
+      )}
     </div>
   );
 }
