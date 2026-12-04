@@ -30,6 +30,7 @@ import * as lunge from './poses/dumbbell-walking-lunge';
 import * as wristCurl from './poses/dumbbell-wrist-curl';
 import * as goblet from './poses/goblet-squat';
 import * as hammer from './poses/hammer-curl';
+import * as reverseDumbbellCurl from './poses/reverse-dumbbell-curl';
 import * as kneeRaise from './poses/hanging-knee-raise';
 import * as highKnees from './poses/high-knees';
 import * as inclineCurl from './poses/incline-dumbbell-curl';
@@ -300,6 +301,11 @@ export const SPECS: Record<string, Spec3D> = {
   },
   'hammer-curl': {
     pose: hammer.pose,
+    equipment: dumbbellsInGrips(),
+    camera: {aspect: 308 / 394},
+  },
+  'reverse-dumbbell-curl': {
+    pose: reverseDumbbellCurl.pose,
     equipment: dumbbellsInGrips(),
     camera: {aspect: 308 / 394},
   },

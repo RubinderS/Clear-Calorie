@@ -1,0 +1,24 @@
+{
+  "id": "reverse-dumbbell-curl",
+  "name": "Reverse dumbbell curl",
+  "view": "side",
+  "equipment": ["dumbbells"],
+  "phases": [
+    {"name": "curl", "durationMs": 1200, "from": 0, "to": 1, "cue": "Curl up, knuckles leading"},
+    {"name": "squeeze", "durationMs": 400, "from": 1, "to": 1, "cue": "Squeeze at the top, wrists straight"},
+    {"name": "lower", "durationMs": 2000, "from": 1, "to": 0, "cue": "Lower slowly until your arms are long"},
+    {"name": "reset", "durationMs": 400, "from": 0, "to": 0, "cue": "Palms back, elbows by your sides"}
+  ],
+  "formTips": [
+    "Stand tall with a dumbbell in each hand, palms facing behind you",
+    "Keep your wrists straight, in line with your forearms, the whole rep",
+    "Pin your elbows by your sides; only your forearms move",
+    "Curl up towards your shoulders, then lower slowly until your arms are long"
+  ],
+  "commonMistakes": [
+    "Swinging the body to lift the weight",
+    "Letting the wrists bend back or curl under",
+    "Letting the elbows drift forward",
+    "Going too heavy: the overhand grip is weaker than a regular curl"
+  ]
+}

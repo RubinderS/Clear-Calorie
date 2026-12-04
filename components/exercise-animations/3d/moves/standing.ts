@@ -99,6 +99,17 @@ export function underhandPaw(arm: Arm3D, _side: Side, deg: number): Contact3D {
   return grippingPaw(arm.wrist, across, forearmFront(deg).negate(), along);
 }
 
+/**
+ * Overhand: the handle across the hand, square to the forearm, the palm on
+ * the outside of the forearm (facing back at the bottom, down at the top) and
+ * the fingers wrapping round from there. The back of the hand leads the curl.
+ */
+export function overhandPaw(arm: Arm3D, _side: Side, deg: number): Contact3D {
+  const along = arm.wrist.clone().sub(arm.elbow).normalize();
+  const across = BODY.right.clone().addScaledVector(along, -BODY.right.dot(along));
+  return grippingPaw(arm.wrist, across, forearmFront(deg), along);
+}
+
 /** Neutral grip: thumbs up, the handle square to the forearm in the plane it swings in, the palm on its outside. */
 export function neutralPaw(arm: Arm3D, side: Side, deg: number): Contact3D {
   const outward = BODY.right.clone().multiplyScalar(SIDE_SIGN[side]);

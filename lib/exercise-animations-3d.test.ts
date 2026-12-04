@@ -218,6 +218,12 @@ const EXPECT: Record<string, Expect> = {
     planted: (s) => [...plantedFeet(s), s.hip, s.shoulder, s.head, s.arms.left.elbow, s.arms.right.elbow],
     grip: neutral,
   },
+  'reverse-dumbbell-curl': {
+    elbow: () => backAndDown,
+    planted: (s) => [...plantedFeet(s), s.hip, s.shoulder, s.head, s.arms.left.elbow, s.arms.right.elbow],
+    // Overhand: the back of the hand leads the curl.
+    grip: palmsLead('reverse-dumbbell-curl'),
+  },
   'dumbbell-shoulder-press': {
     elbow: (s, side) => outward(s, side),
     planted: standingStill,
@@ -934,6 +940,22 @@ test('hammer curl: the same curl, with the handle square to the forearm', () => 
       assert.ok(close(axis.dot(rightOf(s)), 0, 1e-9), `${side} handle turned across at ${t}`);
     }
   }
+});
+
+test('reverse dumbbell curl: the same curl, overhand, palms back at the bottom', () => {
+  for (const t of steps) {
+    const s = SPECS['reverse-dumbbell-curl'].pose(at(t));
+    const c = curl.curlPose(t);
+    for (const side of SIDES) {
+      assert.ok(same(s.arms[side].wrist, c.arms[side].wrist) && same(s.arms[side].elbow, c.arms[side].elbow));
+      // The handle runs across the body, as in a regular curl, but the palm is on the other side of it.
+      assert.ok(close(s.paws[side].grip!.axis.dot(forearm(s, side)), 0, 1e-9), `${side} handle along the forearm at ${t}`);
+      assert.ok(s.paws[side].grip!.palm.dot(c.paws[side].grip!.palm) < -0.99, `${side} palm not flipped at ${t}`);
+    }
+  }
+  // Palms face back by the thighs at the bottom.
+  const start = SPECS['reverse-dumbbell-curl'].pose(at(0));
+  assert.ok(start.paws.left.grip!.palm.x > 0.9, 'palm on the front of the handle, facing back');
 });
 
 test('calf raise: the feet turn about the toes; the whole body rises without bending', () => {

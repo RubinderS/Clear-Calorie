@@ -55,6 +55,7 @@ export const EXERCISE_ANIMATIONS: Record<
   'plank': () => scene3D('plank'),
   'pull-up': () => scene3D('pull-up'),
   'push-up': () => scene3D('push-up'),
+  'reverse-dumbbell-curl': () => scene3D('reverse-dumbbell-curl'),
   'romanian-deadlift': () => scene3D('romanian-deadlift'),
   'running-man': () => scene3D('running-man'),
   'shadow-boxing': () => scene3D('shadow-boxing'),

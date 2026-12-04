@@ -40,6 +40,7 @@ import oneArmDumbbellRow from './one-arm-dumbbell-row.json';
 import plank from './plank.json';
 import pullUp from './pull-up.json';
 import pushUp from './push-up.json';
+import reverseDumbbellCurl from './reverse-dumbbell-curl.json';
 import romanianDeadlift from './romanian-deadlift.json';
 import runningMan from './running-man.json';
 import shadowBoxing from './shadow-boxing.json';
@@ -142,6 +143,20 @@ export const CATALOG_SOURCES: CatalogSource[] = [
     type: 'STRENGTH',
     aliases: ['dumbbell hammer curl', 'neutral grip curl'],
     areas: {primary: ['biceps', 'forearms'], secondary: []},
+  },
+  {
+    config: reverseDumbbellCurl,
+    type: 'STRENGTH',
+    aliases: [
+      'dumbbell reverse curl',
+      'reverse curl',
+      'reverse bicep curl',
+      'reverse biceps curl',
+      'reverse grip curl',
+      'overhand curl',
+      'pronated curl',
+    ],
+    areas: {primary: ['forearms', 'biceps'], secondary: []},
   },
   {
     config: pullUp,
