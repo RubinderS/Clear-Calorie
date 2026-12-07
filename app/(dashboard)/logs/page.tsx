@@ -25,7 +25,6 @@ import {
   dailyRollingAverages,
   toTrackedMetric,
 } from '@/lib/body-metrics';
-import {foodWeeklyAverages} from '@/lib/food-trend';
 
 const toPoint = ({value, loggedAt}: {value: number; loggedAt: Date}) => ({value, loggedAt});
 
@@ -94,17 +93,18 @@ async function renderTab(
   manage: boolean,
 ) {
   if (tab === 'body') {
-    // Today is fixed once, so the fetched range and the cards' weeks agree
+    // Today is fixed once, so the fetched range and the cards' averages agree
     // even if midnight passes while the page renders.
     const todayStart = getTodayRange(timeZone).start;
-    // Every entry in the weekly trend's range, beside the latest 30 listed.
-    const trendRange = {
-      gte: subDays(todayStart, TREND_WEEKS * ROLLING_AVERAGE_DAYS - 1),
+    // The last 14 days, for the 7-day average and its change, beside the
+    // latest 30 listed.
+    const averageRange = {
+      gte: subDays(todayStart, 2 * ROLLING_AVERAGE_DAYS - 1),
     };
     const [entries, withLogs, weightHistory] = await Promise.all([
       listWeightLogs(userId, {take: 30}),
-      listBodyMetricsWithLogs(userId, {takeEach: 30, history: trendRange}),
-      listWeightLogs(userId, {loggedAt: trendRange}),
+      listBodyMetricsWithLogs(userId, {takeEach: 30, history: averageRange}),
+      listWeightLogs(userId, {loggedAt: averageRange}),
     ]);
     const metrics = withLogs.map(({logs, history, ...metric}) => ({
       ...toTrackedMetric(metric),
@@ -223,12 +223,12 @@ async function renderTab(
 
   const [entries, recent, [first]] = await Promise.all([
     listFoodLogs(userId, {loggedAt}),
-    // The weekly trend's weeks before today, which also give the 7-day
-    // average and its change. A day extra, since days are bucketed by local
-    // date and a DST change can move the oldest day's midnight by an hour.
+    // The 7 days before today and the 7 before those, for the average and its
+    // change. A day extra, since days are bucketed by local date and a DST
+    // change can move the oldest day's midnight by an hour.
     listFoodLogs(userId, {
       loggedAt: {
-        gte: subDays(todayStart, TREND_WEEKS * ROLLING_AVERAGE_DAYS + 1),
+        gte: subDays(todayStart, 2 * ROLLING_AVERAGE_DAYS + 1),
         lt: todayStart,
       },
     }),
@@ -241,22 +241,10 @@ async function renderTab(
     })),
     today,
   );
-  const weeks = foodWeeklyAverages(
-    recent.map(({calories, protein, carbs, fat, saturatedFat, loggedAt}) => ({
-      calories,
-      protein,
-      carbs,
-      fat,
-      saturatedFat,
-      date: toDay(loggedAt),
-    })),
-    today,
-  );
   return (
     <FoodLog
       entries={entries}
       calorieAverage={calorieAverage}
-      weeks={weeks}
       timeZone={timeZone}
       today={today}
       firstDate={first && toDay(first.loggedAt)}

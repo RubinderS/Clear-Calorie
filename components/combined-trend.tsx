@@ -30,7 +30,6 @@ import {
 } from '@/components/ui/card';
 import {Select} from '@/components/ui/select';
 import {AXIS_TICK, CHART_MARGIN, TOOLTIP_STYLE, TrendChart} from '@/components/trend-chart';
-import {rangeLabel} from '@/components/food-trend';
 
 /** One hover across the stacked charts, which share their weeks. */
 const SYNC_ID = 'combined-trend';
@@ -48,6 +47,12 @@ type CombinedTrendProps = {
   /** Maintenance calories; null without a profile to estimate them from. */
   maintenance: number | null;
 };
+
+/** "Nov 17 – 23", or "Oct 27 – Nov 2" across months. */
+function rangeLabel(start: string, end: string) {
+  const sameMonth = start.slice(0, 7) === end.slice(0, 7);
+  return `${format(parseISO(start), 'MMM d')} – ${format(parseISO(end), sameMonth ? 'd' : 'MMM d')}`;
+}
 
 const chartDate = (week: CombinedWeek) => format(parseISO(week.end), 'MMM dd');
 const rounded = (value: number | null, decimals: number) =>

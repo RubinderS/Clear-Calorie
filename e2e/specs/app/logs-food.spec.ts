@@ -234,7 +234,7 @@ test('FL-08 the plus button logs food from the Logs page', async ({authedPage: p
   await expect(page.getByText('105 calories')).toBeVisible();
 });
 
-test('FL-09 the 7-day trend averages calories and macros for each week before today', async ({
+test('FL-09 the 7-day average covers the days before today, with no per-log trend view', async ({
   authedPage: page,
   db,
   user,
@@ -261,20 +261,7 @@ test('FL-09 the 7-day trend averages calories and macros for each week before to
   await page.goto('/logs');
   await expect(page.getByText('7-day avg 1900 kcal · -300 kcal vs prior 7 days')).toBeVisible();
 
-  await page.getByRole('radio', {name: '7-day trend'}).click();
-  const weeks = card(page, '7-day averages').getByRole('listitem');
-  await expect(weeks).toHaveText([
-    /^1900 kcal-300 kcal vs prior 7 days.*P 90g · C 175g · F 45g · Sat 13g2 days logged$/,
-    // The week before had nothing, so it's compared with the 2500 kcal week.
-    /^2200 kcal-300 kcal vs \w{3} \d+ – .*P 120g · C 250g · F 70g · Sat 20g1 day logged$/,
-    /^No entries.*0 days logged$/,
-    /^2500 kcal.*P 100g · C 300g · F 80g · Sat 25g1 day logged$/,
-  ]);
-
-  const nutrient = page.getByRole('radiogroup', {name: 'Chart nutrient'});
-  await nutrient.getByRole('radio', {name: 'Protein'}).check();
-  await expect(nutrient.getByRole('radio', {name: 'Protein'})).toBeChecked();
-
-  await page.getByRole('radio', {name: 'Entries'}).click();
+  // Weekly trends live only on the Trends tab.
+  await expect(page.getByRole('radio', {name: '7-day trend'})).toHaveCount(0);
   await expect(card(page, "Today's entries").getByRole('listitem')).toHaveCount(1);
 });

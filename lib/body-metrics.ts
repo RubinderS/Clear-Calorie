@@ -270,48 +270,8 @@ export function rollingAverages(
   return {avg: averageNumbers(current), prevAvg: averageNumbers(previous)};
 }
 
-/** Seven-day windows in a measurement's weekly trend, about three months. */
+/** Seven-day windows in the Trends tab, about three months. */
 export const TREND_WEEKS = 12;
-
-export type WeeklyAverage = {
-  /** Start of the window's first day in the user's timezone. */
-  start: Date;
-  /** Start of the window's last day; today for the newest. */
-  end: Date;
-  /** Null when nothing was logged in the window. */
-  avg: number | null;
-  count: number;
-};
-
-/**
- * Back-to-back seven-day windows, newest first: today and the six days before,
- * then the seven days before those, and so on, so the newest matches
- * rollingAverages. Empty windows older than the oldest entry are left out.
- * `todayStart` is the start of today in the user's timezone.
- */
-export function weeklyAverages(
-  entries: {value: number; loggedAt: Date}[],
-  todayStart: Date,
-  weeks = TREND_WEEKS,
-): WeeklyAverage[] {
-  const windows = Array.from({length: weeks}, (_, i) => ({
-    start: subDays(todayStart, ROLLING_AVERAGE_DAYS * (i + 1) - 1),
-    end: subDays(todayStart, ROLLING_AVERAGE_DAYS * i),
-    values: [] as number[],
-  }));
-  for (const {value, loggedAt} of entries) {
-    // Windows are newest first, so the first that starts by then holds it.
-    windows.find((window) => loggedAt >= window.start)?.values.push(value);
-  }
-  let last = windows.length - 1;
-  while (last >= 0 && windows[last].values.length === 0) last--;
-  return windows.slice(0, last + 1).map(({start, end, values}) => ({
-    start,
-    end,
-    avg: averageNumbers(values),
-    count: values.length,
-  }));
-}
 
 /** Seven days of user-local yyyy-MM-dd dates, both ends included. */
 export type DayWindow = {start: string; end: string};
@@ -319,10 +279,9 @@ export type DayWindow = {start: string; end: string};
 /**
  * Back-to-back seven-day windows before `today`, newest first: the seven days
  * before today, then the seven before those, and so on, so the newest matches
- * dailyRollingAverages. Today is left out since it's still being logged. Food's
- * weekly trend and the Trends tab share these, so a week's intake and its
- * weigh-ins cover the same days; weeklyAverages counts today instead, since a
- * weigh-in is complete once logged.
+ * dailyRollingAverages. Today is left out since it's still being logged. The
+ * Trends tab uses these for every series, so a week's intake and its weigh-ins
+ * cover the same days.
  */
 export function dayWindows(today: string, weeks = TREND_WEEKS): DayWindow[] {
   const shift = (days: number) => format(subDays(parseISO(today), days), 'yyyy-MM-dd');

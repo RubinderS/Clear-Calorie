@@ -25,8 +25,7 @@ const inWindow = (date: string, {start, end}: DayWindow) => date >= start && dat
 
 /**
  * Calories, weight and body metrics for each of dayWindows, newest first.
- * Calories are daily totals averaged over the days with food logged, as in
- * the food log's trend; weight and metrics average their entries. Entries
+ * Calories are daily totals averaged over the days with food logged; weight and metrics average their entries. Entries
  * outside the windows, today's included, are ignored, and empty windows older
  * than the oldest entry of any kind are left out.
  */

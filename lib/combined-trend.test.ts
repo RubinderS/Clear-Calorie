@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {dayWindows} from './body-metrics';
 import {combinedWeeks} from './combined-trend';
-import {foodWeeklyAverages} from './food-trend';
 
 const at = (date: string, value: number) => ({date, value});
 
@@ -78,24 +77,6 @@ test('combined weeks line up calories and weight on the same days', () => {
     },
     // 2026-09-14 to 20 and older: nothing logged, left out.
   ]);
-
-  // Calories match the food log's own trend week for week.
-  const food = foodWeeklyAverages(
-    calories.map(({date, value}) => ({
-      date,
-      calories: value,
-      protein: 0,
-      carbs: 0,
-      fat: 0,
-      saturatedFat: 0,
-    })),
-    '2026-10-19',
-    5,
-  );
-  assert.deepEqual(
-    weeks.map(({start, calories}) => ({start, calories})),
-    food.map(({start, avg}) => ({start, calories: avg?.calories ?? null})),
-  );
 });
 
 test('combined weeks without weigh-ins or data', () => {
