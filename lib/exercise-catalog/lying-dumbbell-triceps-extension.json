@@ -1,0 +1,24 @@
+{
+  "id": "lying-dumbbell-triceps-extension",
+  "name": "Lying dumbbell triceps extension",
+  "view": "side",
+  "equipment": ["dumbbells", "bench"],
+  "phases": [
+    {"name": "extend", "durationMs": 1200, "from": 0, "to": 1, "cue": "Straighten your arms up over your face"},
+    {"name": "squeeze", "durationMs": 400, "from": 1, "to": 1, "cue": "Squeeze your triceps at the top"},
+    {"name": "lower", "durationMs": 2000, "from": 1, "to": 0, "cue": "Bend your elbows to lower the dumbbells beside your head"},
+    {"name": "reset", "durationMs": 400, "from": 0, "to": 0, "cue": "Elbows still, pointing at the ceiling"}
+  ],
+  "formTips": [
+    "Lie on a flat bench, feet flat on the floor, a dumbbell in each hand with palms facing in",
+    "Point your upper arms at the ceiling, angled slightly back towards your head",
+    "Keep your upper arms still: only your forearms move",
+    "Lower the dumbbells slowly beside your head, then straighten your arms"
+  ],
+  "commonMistakes": [
+    "Letting the elbows flare out wide",
+    "Swinging the upper arms, turning it into a pullover or press",
+    "Dropping the dumbbells fast towards the head",
+    "Arching the lower back off the bench"
+  ]
+}

@@ -13,6 +13,7 @@ import * as extension from '@/components/exercise-animations/3d/poses/band-trice
 import * as pushdown from '@/components/exercise-animations/3d/poses/band-triceps-pushdown';
 import * as bench from '@/components/exercise-animations/3d/poses/barbell-bench-press';
 import * as row from '@/components/exercise-animations/3d/poses/barbell-bent-over-row';
+import * as bentOverExtension from '@/components/exercise-animations/3d/poses/bent-over-dumbbell-triceps-extension';
 import * as hipThrust from '@/components/exercise-animations/3d/poses/barbell-hip-thrust';
 import * as benchDip from '@/components/exercise-animations/3d/poses/bench-dip';
 import * as squat from '@/components/exercise-animations/3d/poses/barbell-squat';
@@ -48,6 +49,7 @@ import * as highKnees from '@/components/exercise-animations/3d/poses/high-knees
 import * as jumpSquat from '@/components/exercise-animations/3d/poses/jump-squat';
 import * as plankJack from '@/components/exercise-animations/3d/poses/plank-jack';
 import * as lowJack from '@/components/exercise-animations/3d/poses/low-jack';
+import * as lyingExtension from '@/components/exercise-animations/3d/poses/lying-dumbbell-triceps-extension';
 import * as climber from '@/components/exercise-animations/3d/poses/mountain-climber';
 import * as meditation from '@/components/exercise-animations/3d/poses/meditation';
 import * as runningMan from '@/components/exercise-animations/3d/poses/running-man';
@@ -249,6 +251,19 @@ const EXPECT: Record<string, Expect> = {
     // Both elbows point up, held still by the head.
     elbow: () => unit(1, 1, 0),
     planted: (s) => [...standingStill(s), s.arms.left.elbow, s.arms.right.elbow],
+  },
+  'lying-dumbbell-triceps-extension': {
+    // Lying back, the elbows point up at the ceiling and stay still; the forearms fold back towards the head.
+    elbow: () => unit(1, 1, 0),
+    planted: (s) => [...standingStill(s), s.arms.left.elbow, s.arms.right.elbow],
+    grip: neutral,
+  },
+  'bent-over-dumbbell-triceps-extension': {
+    // The elbows are held up and back by the sides, the forearms hanging from them.
+    elbow: () => backAndUp,
+    // Seated, chest on the pad and feet on the floor: only the forearms move.
+    planted: (s) => [...standingStill(s), s.arms.left.elbow, s.arms.right.elbow],
+    grip: neutral,
   },
   'band-face-pull': {
     elbow: () => Y.clone().negate(),
@@ -1246,6 +1261,68 @@ test('bent-over row: flat back held; arms long at the bottom; elbows drive back 
   // At the top the elbows are above the back, and the bar sits against the belly.
   assert.ok(outOfBack(top, top.arms.left.elbow) > 0.23, 'elbow above the back');
   assert.ok(close(-outOfBack(top, row.BAR.top), DEPTH + 0.035, 1e-9), 'bar at the belly');
+});
+
+test('lying triceps extension: lying flat; elbows still, pointing up; the dumbbells lower beside the head, then the arms straighten', () => {
+  for (const t of steps) {
+    const s = lyingExtension.lyingTricepsExtensionPose(t);
+    assert.ok(close(s.hip.y, s.shoulder.y, 1e-9), `torso level at ${t}`);
+    assertMirrored(s, `at ${t}`);
+    for (const side of SIDES) {
+      const {shoulder, elbow} = s.arms[side];
+      // Up over the shoulder, leaning a little back towards the head, about shoulder width.
+      assert.ok(elbow.y > shoulder.y + 0.55, `${side} elbow up at ${t}`);
+      assert.ok(elbow.x < shoulder.x && elbow.x > shoulder.x - 0.2, `${side} elbow leans back at ${t}`);
+      const out = Math.abs(elbow.z);
+      assert.ok(out > SHOULDER_HALF && out < SHOULDER_HALF + 0.15, `${side} elbow ${out.toFixed(2)} out at ${t}`);
+    }
+  }
+  const start = lyingExtension.lyingTricepsExtensionPose(0);
+  const end = lyingExtension.lyingTricepsExtensionPose(1);
+  for (const side of SIDES) {
+    assert.ok(elbowAngle(start, side) < 70, `${side} elbow bent at the bottom: ${elbowAngle(start, side).toFixed(1)}°`);
+    assert.ok(elbowAngle(end, side) > 170, `${side} arm straight: ${elbowAngle(end, side).toFixed(1)}°`);
+    // Beside the head at the bottom, then high over the face.
+    const low = start.paws[side].at;
+    assert.ok(Math.abs(low.x - start.head.x) < 0.25 && Math.abs(low.y - start.head.y) < 0.25, `${side} dumbbell beside the head`);
+    assert.ok(Math.abs(low.z) > SIZES.head.radius + SIZES.paw, `${side} paw outside the head`);
+    assert.ok(end.paws[side].at.y > end.shoulder.y + 1.1, `${side} arm up over the face`);
+  }
+});
+
+test('bent-over triceps extension: seated, leaning onto the chest pad, feet on the floor; elbows held up by the sides; both arms from a right angle to straight back', () => {
+  const start = bentOverExtension.bentOverTricepsExtensionPose(0);
+  // Sitting on the seat, leaning forward onto the pad.
+  assert.ok(close(start.hip.y - SIZES.torso.below - bentOverExtension.SEAT.top, 0.2, 0.05), 'hips on the seat');
+  assert.ok(start.hip.x > bentOverExtension.SEAT.left && start.hip.x < bentOverExtension.SEAT.right, 'hips over the seat');
+  const lean = THREE.MathUtils.radToDeg(Math.atan2(start.shoulder.x - start.hip.x, start.shoulder.y - start.hip.y));
+  assert.ok(close(lean, bentOverExtension.LEAN_DEG, 1e-9) && lean >= 30 && lean <= 55, `leaning forward ${lean.toFixed(1)}°`);
+  // The pad from the belly to the upper chest, narrower than the shoulders.
+  assert.ok(bentOverExtension.PAD.start > 0.3 && bentOverExtension.PAD.end < RIG.torso, 'pad under the chest');
+  assert.ok(bentOverExtension.PAD.width / 2 < SHOULDER_HALF, 'pad narrower than the shoulders');
+  for (const side of SIDES) {
+    const {hip, knee, ankle} = start.legs[side];
+    const bend = jointAngle(hip, knee, ankle);
+    assert.ok(bend > 75 && bend < 120, `${side} knee bent at ${bend.toFixed(1)}°`);
+    assert.ok(close(ankle.y, FOOT.ankle, 1e-9) && ankle.x > hip.x, `${side} foot planted in front`);
+  }
+  const end = bentOverExtension.bentOverTricepsExtensionPose(1);
+  for (const t of steps) {
+    const s = bentOverExtension.bentOverTricepsExtensionPose(t);
+    assertMirrored(s, `at ${t}`);
+    for (const side of SIDES) {
+      const {shoulder, elbow} = s.arms[side];
+      // Back by the side and lifted behind the line of the back.
+      assert.ok(elbow.x < shoulder.x - 0.5, `${side} elbow back at ${t}`);
+      assert.ok(outOfBack(s, elbow) > 0.2, `${side} elbow dropped at ${t}`);
+    }
+  }
+  for (const side of SIDES) {
+    assert.ok(close(elbowAngle(start, side), 90, 1e-6), `${side} right angle at the start: ${elbowAngle(start, side).toFixed(1)}°`);
+    assert.ok(start.arms[side].wrist.y < start.arms[side].elbow.y - 0.5, `${side} forearm hangs down`);
+    assert.ok(elbowAngle(end, side) > 175, `${side} arm straight: ${elbowAngle(end, side).toFixed(1)}°`);
+    assert.ok(end.arms[side].wrist.x < end.arms[side].elbow.x - 0.5, `${side} straight back`);
+  }
 });
 
 test('one-arm row: knee, shin and hand on the bench, foot on the floor; the elbow drives back past the back', () => {

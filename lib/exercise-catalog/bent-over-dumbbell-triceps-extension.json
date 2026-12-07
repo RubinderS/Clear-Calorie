@@ -1,0 +1,24 @@
+{
+  "id": "bent-over-dumbbell-triceps-extension",
+  "name": "Bent-over dumbbell triceps extension",
+  "view": "side",
+  "equipment": ["dumbbells", "bench"],
+  "phases": [
+    {"name": "extend", "durationMs": 1000, "from": 0, "to": 1, "cue": "Straighten both arms back"},
+    {"name": "squeeze", "durationMs": 400, "from": 1, "to": 1, "cue": "Squeeze your triceps, arms straight"},
+    {"name": "lower", "durationMs": 1800, "from": 1, "to": 0, "cue": "Lower until your elbows are bent at a right angle"},
+    {"name": "reset", "durationMs": 400, "from": 0, "to": 0, "cue": "Elbows high and still by your sides"}
+  ],
+  "formTips": [
+    "Sit on an incline bench facing the pad, lean forward with your chest on it and feet planted wide",
+    "Hold a dumbbell in each hand with palms facing in and lift your elbows up and back by your sides",
+    "Keep your upper arms still: only your forearms swing back",
+    "Straighten your arms fully, then lower slowly back to a right angle"
+  ],
+  "commonMistakes": [
+    "Swinging the weights with momentum",
+    "Letting the elbows drop towards the bench as you tire",
+    "Lifting the chest off the pad or sitting up",
+    "Stopping short of straight arms"
+  ]
+}

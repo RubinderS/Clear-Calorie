@@ -8,6 +8,7 @@ import * as tricepsExtension from './poses/band-triceps-extension';
 import * as pushdown from './poses/band-triceps-pushdown';
 import * as bench from './poses/barbell-bench-press';
 import * as row from './poses/barbell-bent-over-row';
+import * as bentOverExtension from './poses/bent-over-dumbbell-triceps-extension';
 import * as hipThrust from './poses/barbell-hip-thrust';
 import * as benchDip from './poses/bench-dip';
 import * as barbellSquat from './poses/barbell-squat';
@@ -39,6 +40,7 @@ import * as jumpSquat from './poses/jump-squat';
 import * as jumpingJack from './poses/jumping-jack';
 import * as plankJack from './poses/plank-jack';
 import * as lowJack from './poses/low-jack';
+import * as lyingExtension from './poses/lying-dumbbell-triceps-extension';
 import * as meditation from './poses/meditation';
 import * as mountainClimber from './poses/mountain-climber';
 import * as oneArmRow from './poses/one-arm-dumbbell-row';
@@ -156,6 +158,16 @@ export const SPECS: Record<string, Spec3D> = {
       return barbellInPaws()(kit, parent);
     },
     camera: {aspect: 440 / 300},
+  },
+  'bent-over-dumbbell-triceps-extension': {
+    pose: bentOverExtension.pose,
+    equipment: (kit, parent) => {
+      // Sitting on the seat, the chest on the incline pad in front.
+      const {hip, up, forward} = bentOverExtension.BODY;
+      parent.add(inclineBench(kit, {hip, along: up, back: forward, pad: bentOverExtension.PAD, seat: bentOverExtension.SEAT}).object);
+      return dumbbellsInGrips()(kit, parent);
+    },
+    camera: {aspect: 380 / 380},
   },
   'bench-dip': {
     pose: benchDip.pose,
@@ -344,6 +356,14 @@ export const SPECS: Record<string, Spec3D> = {
   'plank-jack': {
     pose: plankJack.pose,
     camera: {aspect: 418 / 230},
+  },
+  'lying-dumbbell-triceps-extension': {
+    pose: lyingExtension.pose,
+    equipment: (kit, parent) => {
+      parent.add(flatBench(kit, FLAT_BENCH).object);
+      return dumbbellsInGrips()(kit, parent);
+    },
+    camera: {aspect: 419 / 283},
   },
   'mountain-climber': {
     pose: mountainClimber.pose,

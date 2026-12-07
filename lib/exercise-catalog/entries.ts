@@ -7,6 +7,7 @@ import barbellBentOverRow from './barbell-bent-over-row.json';
 import barbellHipThrust from './barbell-hip-thrust.json';
 import barbellSquat from './barbell-squat.json';
 import benchDip from './bench-dip.json';
+import bentOverDumbbellTricepsExtension from './bent-over-dumbbell-triceps-extension.json';
 import bulgarianSplitSquat from './bulgarian-split-squat.json';
 import burpee from './burpee.json';
 import buttKicks from './butt-kicks.json';
@@ -34,6 +35,7 @@ import jumpSquat from './jump-squat.json';
 import jumpingJack from './jumping-jack.json';
 import plankJack from './plank-jack.json';
 import lowJack from './low-jack.json';
+import lyingDumbbellTricepsExtension from './lying-dumbbell-triceps-extension.json';
 import meditation from './meditation.json';
 import mountainClimber from './mountain-climber.json';
 import oneArmDumbbellRow from './one-arm-dumbbell-row.json';
@@ -216,6 +218,46 @@ export const CATALOG_SOURCES: CatalogSource[] = [
       'dumbbell french press',
     ],
     areas: {primary: ['triceps'], secondary: ['core']},
+  },
+  {
+    config: lyingDumbbellTricepsExtension,
+    type: 'STRENGTH',
+    aliases: [
+      'laying dumbbell tricep extension',
+      'laying dumbbell triceps extension',
+      'lying dumbbell tricep extension',
+      'lying triceps extension',
+      'lying tricep extension',
+      'dumbbell skull crusher',
+      'dumbbell skullcrusher',
+      'skull crusher',
+      'skull crushers',
+    ],
+    areas: {primary: ['triceps'], secondary: []},
+  },
+  {
+    config: bentOverDumbbellTricepsExtension,
+    type: 'STRENGTH',
+    aliases: [
+      'bent over tricep extension',
+      'bent over triceps extension',
+      'bent-over tricep extension',
+      'bent over dumbbell tricep extension',
+      'chest-supported tricep extension',
+      'chest-supported triceps kickback',
+      'chest-supported tricep kickback',
+      'seated chest-supported tricep kickback',
+      'incline dumbbell kickback',
+      'incline tricep kickback',
+      'prone tricep kickback',
+      'dumbbell kickback',
+      'dumbbell triceps kickback',
+      'dumbbell tricep kickback',
+      'triceps kickback',
+      'tricep kickback',
+      'kickbacks',
+    ],
+    areas: {primary: ['triceps'], secondary: []},
   },
   {
     config: barbellSquat,
