@@ -25,9 +25,10 @@ import {cn} from '@/lib/utils';
 const TICK_MS = 200;
 
 /*
- * One timer for every exercise big screen, so a countdown started on the plan
- * carries on in a How to opened over it, and chimes only once. It ticks here
- * rather than in a component, and clears once no big screen shows it.
+ * One timer for every page and exercise big screen, so a countdown started on
+ * the plan carries on in a How to opened over it, or on the next page, and
+ * chimes only once. It ticks here rather than in a component, and clears once
+ * nothing shows it.
  */
 type Snapshot = {timer: QuickTimerState | null; now: number};
 
@@ -84,8 +85,8 @@ function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
-    // Once every big screen has closed, rather than chime with nothing on screen.
-    // Later, so a big screen handing over to another doesn't clear it.
+    // Once every timer has gone, rather than chime with nothing on screen.
+    // Later, so one handing over to another doesn't clear it.
     window.setTimeout(() => {
       if (listeners.size === 0 && snapshot.timer) setSnapshot({timer: null, now: 0});
     });
@@ -96,8 +97,8 @@ const getSnapshot = () => snapshot;
 const getServerSnapshot = (): Snapshot => ({timer: null, now: 0});
 
 /**
- * Quick countdowns of 10 seconds to a minute, on every exercise big screen: a
- * plank hold, a stretch, a rest between sets logged by hand. A button opens
+ * Quick countdowns of 10 seconds to a minute, on every page and exercise big
+ * screen: a plank hold, a stretch, a rest between sets logged by hand. A button opens
  * it; it keeps counting, shown on the button, while closed. The last seconds
  * chime and the end rings the set-end chord, as a workout does.
  */

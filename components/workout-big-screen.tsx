@@ -108,6 +108,17 @@ function onBigScreenKey(event: KeyboardEvent) {
 }
 
 /**
+ * Goes back from the innermost screen opened inside a window (a workout, a log
+ * review), as its Cancel and Escape do. False if there's none to go back from.
+ */
+export function goBackFromNestedScreen(): boolean {
+  const current = listening.at(-1)?.current;
+  if (!current?.nested || !current.back) return false;
+  current.back();
+  return true;
+}
+
+/**
  * While enabled (a workout window is showing) on desktop, F11 toggles the big
  * screen in place of the browser's own full screen. On it, Escape leaves it
  * rather than closing the window it's in; a nested screen's Escape goes back

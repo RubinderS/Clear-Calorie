@@ -14,6 +14,7 @@ import {getDetectedTimeZone} from '@/lib/timezone';
 import {recordUserVisit} from '@/lib/user-activity';
 import {isAiEnabled} from '@/lib/ai';
 import {CoachHeaderButton, CoachProvider} from '@/components/chat/coach-provider';
+import {PageDock} from '@/components/page-dock';
 
 export default async function DashboardLayout({
   children,
@@ -80,6 +81,7 @@ export default async function DashboardLayout({
       <main className="flex-1 py-8">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">{children}</div>
       </main>
+      <PageDock />
     </>
   );
 

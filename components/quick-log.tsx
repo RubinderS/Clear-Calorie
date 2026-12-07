@@ -19,6 +19,7 @@ import {
 import {
   BIG_SCREEN_FRAME,
   BigScreenProvider,
+  goBackFromNestedScreen,
   useBigScreenZoom,
   useBigScreenKeys,
   useIsDesktop,
@@ -218,6 +219,25 @@ function LogsLink({
   );
 }
 
+/**
+ * On the big screen, a workout or log review's close button: in its card's
+ * corner, the frame's zoomed padding (p-6) to the card's edge, then 0.75rem in,
+ * as the dialog's own close sits in its. It stays put, as the card never scrolls.
+ */
+const IN_CARD_CLOSE =
+  'group-has-data-workout:fixed group-has-data-log-review:fixed ' +
+  'group-has-data-workout:top-[calc(1.5rem*var(--big-zoom)+0.75rem)] group-has-data-log-review:top-[calc(1.5rem*var(--big-zoom)+0.75rem)] ' +
+  'group-has-data-workout:right-[calc(1.5rem*var(--big-zoom)+0.75rem)] group-has-data-log-review:right-[calc(1.5rem*var(--big-zoom)+0.75rem)] ' +
+  'group-has-data-workout:group-has-data-coach-panel:right-[calc(420px+1.5rem*var(--big-zoom)+0.75rem)] group-has-data-log-review:group-has-data-coach-panel:right-[calc(420px+1.5rem*var(--big-zoom)+0.75rem)]';
+
+/**
+ * Room above the plan's cards on the big screen for the close button in the
+ * window's corner: its 0.75rem inset and 2.25rem height, then a 1rem gap so
+ * its hover doesn't touch the cards, fit in 4rem at any zoom of 1 or more.
+ * A workout or log review keeps it inside its card instead.
+ */
+const PLAN_CLOSE_ROOM = 'pt-16 has-data-workout:pt-6 has-data-log-review:pt-6';
+
 function ExercisePanel({
   goals,
   onClose,
@@ -268,15 +288,22 @@ function ExercisePanel({
         // The dock, outside the zoom, places itself by it (see ExerciseDock).
         style={zoomStyle && ({'--big-zoom': zoomStyle.zoom} as CSSProperties)}
       >
-        {/* Closes the whole panel, as Escape on the plan does, not just the big screen.
-            Inside the card's corner, as the dialog's own close sits in its: the
-            frame's zoomed padding (p-6) to the card's edge, then the dialog's 0.75rem. */}
+        {/* As Escape does: leaves a workout or log review as its Cancel does,
+            and otherwise closes the whole panel, not just the big screen.
+            On the plan it sits in the window's corner, as the dialog's own close
+            does in its, above the cards (see PLAN_CLOSE_ROOM). A workout or log
+            review fills the window with one card, so it sits in that card's corner. */}
         {big && (
           <button
             type="button"
             aria-label="Close"
-            onClick={onClose}
-            className="fixed right-[calc(1.5rem*var(--big-zoom)+0.75rem)] top-[calc(1.5rem*var(--big-zoom)+0.75rem)] z-40 rounded-lg p-2 text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring group-has-data-coach-panel:right-[calc(420px+1.5rem*var(--big-zoom)+0.75rem)]"
+            onClick={() => {
+              if (!goBackFromNestedScreen()) onClose();
+            }}
+            className={cn(
+              'absolute right-3 top-3 z-40 rounded-lg p-2 text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring group-has-data-coach-panel:right-[calc(420px+0.75rem)]',
+              IN_CARD_CLOSE,
+            )}
           >
             <X className="size-5" />
           </button>
@@ -288,6 +315,7 @@ function ExercisePanel({
             'space-y-4',
             big &&
               'flex min-h-[calc(100dvh/var(--big-zoom))] flex-col gap-4 space-y-0 p-6 pb-20 has-data-log-review:pb-6 has-data-workout:pb-6',
+            big && PLAN_CLOSE_ROOM,
           )}
           style={zoomStyle}
         >

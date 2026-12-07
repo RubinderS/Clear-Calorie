@@ -104,6 +104,8 @@ type ChatThreads = ReturnType<typeof useThreads>['threads'];
 type CoachContextValue = {
   openCoach: () => void;
   hidden: boolean;
+  /** Whether the drawer or sheet is open; false until hydrated. */
+  open: boolean;
   threads: ChatThreads;
   /** Loads the last conversation, the first time any coach view opens. */
   restore: () => void;
@@ -278,8 +280,8 @@ export function CoachProvider({
   }, [sheetOpen]);
 
   const value = React.useMemo(
-    () => ({openCoach, hidden, threads, restore}),
-    [hidden, openCoach, restore, threads],
+    () => ({openCoach, hidden, open: mounted && open, threads, restore}),
+    [hidden, mounted, open, openCoach, restore, threads],
   );
 
   return (
@@ -289,16 +291,6 @@ export function CoachProvider({
         <div className={className} inert={sheetOpen}>
           {children}
         </div>
-
-        {mounted && !hidden && !open && (
-          <Button
-            type="button"
-            onClick={openCoach}
-            className="fixed bottom-6 right-6 z-40 hidden h-12 rounded-full px-5 shadow-xl md:inline-flex"
-          >
-            <Sparkles aria-hidden /> Ask coach
-          </Button>
-        )}
 
         {mounted &&
           open &&
@@ -330,6 +322,32 @@ export function CoachProvider({
       </CoachChatContext.Provider>
     </CoachContext.Provider>
   );
+}
+
+/**
+ * Opens the desktop drawer: the button in the page's dock (see PageDock),
+ * shown until the drawer opens.
+ */
+export function CoachDockButton() {
+  const context = React.useContext(CoachContext);
+  // Not before hydration, since the drawer may restore itself open.
+  const mounted = React.useSyncExternalStore(subscribeNothing, () => true, () => false);
+  if (!mounted || !context || context.hidden || context.open) return null;
+  return (
+    <Button
+      type="button"
+      onClick={context.openCoach}
+      className="pointer-events-auto h-12 rounded-full px-5 shadow-xl"
+    >
+      <Sparkles aria-hidden /> Ask coach
+    </Button>
+  );
+}
+
+/** The coach's state for the page's dock, or null without the coach. */
+export function useCoachDock() {
+  const context = React.useContext(CoachContext);
+  return context && {hidden: context.hidden, open: context.open};
 }
 
 /** Opens the coach sheet from the header on mobile. */
