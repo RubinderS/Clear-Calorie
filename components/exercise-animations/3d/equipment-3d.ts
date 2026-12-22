@@ -154,6 +154,45 @@ export function inclineBench(
   return {object: group};
 }
 
+/**
+ * A decline bench: the incline bench's pad with its hip end up, and beyond
+ * the hips a post with a roller for the knees to hook over and one, on an
+ * arm out between the shins, to hold the ankles. `along` runs down the pad
+ * from the hips to the head; the rollers lie across the bench (along z).
+ */
+export function declineBench(
+  kit: Kit,
+  {hip, along, back, pad, rollers}: {
+    hip: THREE.Vector3;
+    along: THREE.Vector3;
+    back: THREE.Vector3;
+    pad: {start: number; end: number; width: number};
+    rollers: {radius: number; knees: THREE.Vector3; ankles: THREE.Vector3};
+  },
+) {
+  const group = inclineBench(kit, {hip, along, back, pad}).object;
+  const {radius, knees, ankles} = rollers;
+  const width = 0.6;
+  for (const at of [knees, ankles]) {
+    const roller = cylinder(kit, radius, width, COLOURS.pad);
+    roller.rotation.x = Math.PI / 2;
+    roller.position.copy(at);
+    group.add(roller);
+  }
+  const post = box(kit, [0.08, knees.y, 0.08], COLOURS.frame);
+  post.position.set(knees.x, knees.y / 2, 0);
+  const foot = box(kit, [0.12, 0.06, width], COLOURS.frame);
+  foot.position.set(knees.x, 0.03, 0);
+  const arm = box(kit, [ankles.x - knees.x, 0.06, 0.06], COLOURS.frame);
+  arm.position.set((knees.x + ankles.x) / 2, ankles.y, 0);
+  // Joins the knee post to the bench's frame along the floor.
+  const head = hip.clone().addScaledVector(along, pad.end - 0.42);
+  const rail = box(kit, [knees.x - head.x, 0.05, 0.08], COLOURS.frame);
+  rail.position.set((knees.x + head.x) / 2, 0.03, 0);
+  group.add(post, foot, arm, rail);
+  return {object: group};
+}
+
 /** An upright post on the floor with a band tied on at `anchor`. */
 export function post(kit: Kit, anchor: THREE.Vector3) {
   const group = new THREE.Group();

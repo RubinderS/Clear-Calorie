@@ -29,6 +29,7 @@ export const EXERCISE_ANIMATIONS: Record<
   'chest-supported-dumbbell-row': () => scene3D('chest-supported-dumbbell-row'),
   'chin-up': () => scene3D('chin-up'),
   'close-grip-push-up': () => scene3D('close-grip-push-up'),
+  'decline-dumbbell-press': () => scene3D('decline-dumbbell-press'),
   'dumbbell-bench-press': () => scene3D('dumbbell-bench-press'),
   'dumbbell-bulgarian-split-squat': () => scene3D('dumbbell-bulgarian-split-squat'),
   'dumbbell-calf-raise': () => scene3D('dumbbell-calf-raise'),

@@ -14,6 +14,7 @@ import buttKicks from './butt-kicks.json';
 import chestSupportedDumbbellRow from './chest-supported-dumbbell-row.json';
 import chinUp from './chin-up.json';
 import closeGripPushUp from './close-grip-push-up.json';
+import declineDumbbellPress from './decline-dumbbell-press.json';
 import dumbbellBenchPress from './dumbbell-bench-press.json';
 import dumbbellBulgarianSplitSquat from './dumbbell-bulgarian-split-squat.json';
 import dumbbellCalfRaise from './dumbbell-calf-raise.json';
@@ -97,6 +98,12 @@ export const CATALOG_SOURCES: CatalogSource[] = [
     type: 'STRENGTH',
     aliases: ['incline dumbbell bench press', 'incline press', 'incline chest press'],
     areas: {primary: ['chest', 'shoulders'], secondary: ['triceps']},
+  },
+  {
+    config: declineDumbbellPress,
+    type: 'STRENGTH',
+    aliases: ['decline dumbbell bench press', 'decline press', 'decline chest press'],
+    areas: {primary: ['chest'], secondary: ['triceps', 'shoulders']},
   },
   {
     config: dumbbellBenchPress,

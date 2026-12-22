@@ -21,6 +21,7 @@ import * as splitSquat from '@/components/exercise-animations/3d/poses/bulgarian
 import * as chestRow from '@/components/exercise-animations/3d/poses/chest-supported-dumbbell-row';
 import * as chinUp from '@/components/exercise-animations/3d/poses/chin-up';
 import * as closeGrip from '@/components/exercise-animations/3d/poses/close-grip-push-up';
+import * as declinePress from '@/components/exercise-animations/3d/poses/decline-dumbbell-press';
 import * as dumbbellBench from '@/components/exercise-animations/3d/poses/dumbbell-bench-press';
 import * as dumbbellSplitSquat from '@/components/exercise-animations/3d/poses/dumbbell-bulgarian-split-squat';
 import * as calfRaise from '@/components/exercise-animations/3d/poses/dumbbell-calf-raise';
@@ -295,6 +296,11 @@ const EXPECT: Record<string, Expect> = {
     elbow: (s, side) => outward(s, side).sub(Y),
     planted: standingStill,
     grip: palmsLead('dumbbell-fly'),
+  },
+  'decline-dumbbell-press': {
+    elbow: pressElbows,
+    planted: standingStill,
+    grip: palmsToFeet,
   },
   'incline-dumbbell-press': {
     elbow: pressElbows,
@@ -1239,6 +1245,41 @@ test('incline press: on the inclined pad; pressed straight up over the shoulders
     for (const side of SIDES) {
       assert.ok(s.arms[side].elbow.x >= s.shoulder.x - 1e-9, `elbow towards the head at ${t}`);
     }
+  }
+  // At the bottom the elbows drop to just behind the back.
+  assert.ok(outOfBack(bottom, bottom.arms.left.elbow) > 0);
+});
+
+test('decline press: head below the hips, legs hooked on the rollers; pressed up over the shoulders, down beside the lower chest', () => {
+  const start = declinePress.declinePressPose(0);
+  const decline = THREE.MathUtils.radToDeg(Math.atan2(start.hip.y - start.shoulder.y, start.hip.x - start.shoulder.x));
+  assert.ok(close(decline, declinePress.DECLINE_DEG, 1e-9) && decline >= 15 && decline <= 30, `decline at ${decline.toFixed(1)}°`);
+  assert.ok(start.head.y < start.shoulder.y && start.shoulder.y < start.hip.y, 'head lowest, hips highest');
+  // The knees over one roller and the ankles behind the other, close enough to hold them.
+  const {radius, knees, ankles} = declinePress.ROLLERS;
+  for (const side of SIDES) {
+    const {hip, knee, ankle} = start.legs[side];
+    const bend = jointAngle(hip, knee, ankle);
+    assert.ok(bend > 80 && bend < 120, `${side} knee at ${bend.toFixed(1)}°`);
+    assert.ok(knees.y < knee.y && knees.x < knee.x, `${side} knee over its roller`);
+    assert.ok(close(knee.x - knees.x, SIZES.leg + radius, 0.02), `${side} calf against the knee roller`);
+    assert.ok(close(ankles.x - ankle.x, SIZES.leg + radius, 0.02), `${side} ankle behind its roller`);
+    // The roller clears the top of the foot.
+    assert.ok(ankles.y - radius > start.feet[side].at.y + SIZES.foot.radius * SIZES.foot.scale[1], `${side} foot in the roller`);
+  }
+  assert.ok(elbowAngle(start) > 160, `locked out: ${elbowAngle(start).toFixed(1)}°`);
+  assert.ok(Math.abs(declinePress.DUMBBELLS.top.x - start.shoulder.x) < 0.05, 'over the shoulders');
+  const bottom = declinePress.declinePressPose(1);
+  assert.ok(elbowAngle(bottom) < 90, `elbows bent at the bottom: ${elbowAngle(bottom).toFixed(1)}°`);
+  // Lower down the chest than the incline press, just off it.
+  const low = declinePress.DUMBBELLS.bottom.clone().sub(start.hip);
+  const upTorso = low.dot(up(start));
+  assert.ok(upTorso > 0.75 && upTorso < 0.92, `lower chest: ${upTorso.toFixed(2)} up the torso`);
+  assert.ok(low.dot(start.forward) < DEPTH + 0.2, 'beside the chest');
+  for (const t of steps) {
+    const s = declinePress.declinePressPose(t);
+    assertMirrored(s, `at ${t}`);
+    for (const side of SIDES) assert.ok(s.arms[side].elbow.x >= s.shoulder.x - 1e-9, `elbow towards the head at ${t}`);
   }
   // At the bottom the elbows drop to just behind the back.
   assert.ok(outOfBack(bottom, bottom.arms.left.elbow) > 0);

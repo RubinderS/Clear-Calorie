@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type {ExerciseScene} from '@/lib/exercise-animation';
-import {band, barbell, dumbbell, flatBench, inclineBench, post, pullUpBar, slider, wall} from './equipment-3d';
+import {band, barbell, declineBench, dumbbell, flatBench, inclineBench, post, pullUpBar, slider, wall} from './equipment-3d';
 import {FLAT_BENCH} from './moves/bench';
 import * as hanging from './moves/hanging';
 import * as facePull from './poses/band-face-pull';
@@ -18,6 +18,7 @@ import * as buttKicks from './poses/butt-kicks';
 import * as chestSupportedRow from './poses/chest-supported-dumbbell-row';
 import * as chinUp from './poses/chin-up';
 import * as closeGrip from './poses/close-grip-push-up';
+import * as declinePress from './poses/decline-dumbbell-press';
 import * as dumbbellBench from './poses/dumbbell-bench-press';
 import * as dumbbellSplitSquat from './poses/dumbbell-bulgarian-split-squat';
 import * as calfRaise from './poses/dumbbell-calf-raise';
@@ -218,6 +219,21 @@ export const SPECS: Record<string, Spec3D> = {
   'close-grip-push-up': {
     pose: closeGrip.pose,
     camera: {aspect: 404 / 261},
+  },
+  'decline-dumbbell-press': {
+    pose: declinePress.pose,
+    equipment: (kit, parent) => {
+      const {hip, up, forward} = declinePress.BODY;
+      parent.add(declineBench(kit, {
+        hip,
+        along: up,
+        back: forward.clone().negate(),
+        pad: declinePress.PAD,
+        rollers: declinePress.ROLLERS,
+      }).object);
+      return dumbbellsInGrips()(kit, parent);
+    },
+    camera: {aspect: 419 / 300},
   },
   'dumbbell-bulgarian-split-squat': {
     pose: dumbbellSplitSquat.pose,
