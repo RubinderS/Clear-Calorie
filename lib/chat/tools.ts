@@ -32,11 +32,13 @@ import {
 import {exerciseLogSchema, plannedTickSchema} from '@/lib/exercise-log';
 import {getLastWeekSets, getPlannedExerciseGoals} from '@/lib/exercise-plan';
 import {foodSchema} from '@/lib/food';
+import {parseFoodText} from '@/lib/food-amount';
 import {findBodyMetric, listBodyMetricsWithLogs} from '@/lib/data/body-metrics';
 import {createChatAction} from '@/lib/data/chat';
 import {listExerciseGoals} from '@/lib/data/exercise-goals';
 import {findGoalTick, listExerciseLogs} from '@/lib/data/exercise-logs';
 import {listFoodLogs} from '@/lib/data/food-logs';
+import {listSavedFood} from '@/lib/data/saved-items';
 import {listWeightLogs} from '@/lib/data/weight-logs';
 import {findWeeklyReport, listReportWeeks} from '@/lib/data/weekly-reports';
 import {loadProfileSummary} from '@/lib/profile';
@@ -47,6 +49,13 @@ import {
   getTodayWeekday,
   toZoned,
 } from '@/lib/timezone';
+import {
+  NEW_FOOD_PROPERTIES,
+  hasEnergy,
+  newFoodSchema,
+  toSavedFood,
+  type SavedFoodInput,
+} from '@/lib/saved-food';
 import {weightSchema} from '@/lib/weight';
 import {SIDES, toSides} from '@/lib/workout';
 import {
@@ -168,6 +177,20 @@ function catalogResult(entry: CatalogEntry) {
   };
 }
 
+/** A food on the Foods page, for the model. */
+export function savedFoodResult(food: Omit<SavedFoodInput, 'per100g'> & {per100g: boolean | null}) {
+  const {name, calories, protein, carbs, fat, saturatedFat} = food;
+  return {
+    name,
+    nutritionIs: food.per100g ? 'per 100 g' : 'per serve',
+    calories,
+    protein,
+    carbs,
+    fat,
+    saturatedFat,
+  };
+}
+
 function weekdayNames(mask: number) {
   return WEEKDAYS.filter(({day}) => isActiveOn(mask, day)).map(({name}) => name);
 }
@@ -233,6 +256,9 @@ const PROPOSAL_RESULT =
   'Shown to the user as a card with Confirm and Dismiss buttons. Nothing is logged until they confirm. Briefly tell them what you proposed and, if it is not for today, which day; do not say it was logged.';
 const PLAN_PROPOSAL_RESULT =
   'Shown to the user as a card with Confirm and Dismiss buttons. The plan does not change until they confirm. Briefly tell them what you proposed; do not say the plan was changed.';
+
+const FOOD_PROPOSAL_RESULT =
+  'Shown to the user as a card with Add and Dismiss buttons. The food is not saved until they confirm, and nothing is logged as eaten. Briefly tell them what you proposed; do not say it was added.';
 
 export const TOOLS = {
   get_profile_and_goals: defineTool({
@@ -321,6 +347,34 @@ export const TOOLS = {
               ? `${entry.healthAlertLevel}: ${entry.healthAlertMessage ?? ''}`
               : undefined,
           })),
+        },
+      };
+    },
+  }),
+
+  get_saved_foods: defineTool({
+    description:
+      "The foods on the user's Foods page, saved for logging: name and nutrition, per 100 g or per serve. Optionally only those whose name contains a text. These are not what they ate; use get_food_logs for that.",
+    status: 'Looking up your foods',
+    schema: z.object({search: z.string().trim().max(50).optional()}),
+    parameters: {
+      type: 'object',
+      properties: {
+        search: {type: 'string', description: 'Only foods whose name contains this text'},
+      },
+    },
+    async run({search}, {userId}) {
+      const query = search?.toLowerCase() ?? '';
+      const foods = (await listSavedFood(userId)).filter((food) =>
+        food.name.toLowerCase().includes(query),
+      );
+      return {
+        result: {
+          count: foods.length,
+          ...(foods.length > MAX_LOG_ROWS && {
+            note: `Only the first ${MAX_LOG_ROWS} are included. Search by name for others.`,
+          }),
+          foods: foods.slice(0, MAX_LOG_ROWS).map(savedFoodResult),
         },
       };
     },
@@ -599,6 +653,54 @@ export const TOOLS = {
           assumptions: estimate.assumptions,
           status: PROPOSAL_RESULT,
         },
+        action,
+      };
+    },
+  }),
+
+  propose_saved_food: defineTool({
+    description:
+      "Propose adding one food to the user's Foods page, so they can log it later by weight or serve. It does not log it as eaten; use propose_food_log for that. Shows the user a card to confirm. Use only when the user asks to add or save a food. Pass the numbers the user gave, exactly; leave out any they did not give. Without calories or kilojoules the app estimates the nutrition. One call per food.",
+    status: 'Preparing the food',
+    schema: newFoodSchema,
+    parameters: {
+      type: 'object',
+      properties: NEW_FOOD_PROPERTIES,
+      required: ['name', 'per100g'],
+    },
+    async run(args, ctx) {
+      const name = (args.per100g ? parseFoodText(args.name).name : args.name).toLowerCase();
+      const existing = (await listSavedFood(ctx.userId)).find(
+        (food) => food.name.toLowerCase() === name,
+      );
+      if (existing) {
+        return {
+          result: {
+            error: `"${existing.name}" is already on their Foods page, where they can edit it.`,
+            existing: savedFoodResult(existing),
+          },
+        };
+      }
+
+      let input = args;
+      let estimateNote: string | undefined;
+      if (!hasEnergy(args)) {
+        const {foodDefaults} = await getReportGoals(ctx.userId);
+        const {calories, protein, carbs, fat, saturatedFat, assumptions} = await estimateFood(
+          args.per100g ? `100g ${args.name}` : args.name,
+          {foodDefaults},
+        );
+        // Numbers the user gave win over estimated ones.
+        input = {calories, protein, carbs, fat, saturatedFat, ...args};
+        estimateNote = `AI estimate. Check the numbers. ${assumptions}`.trim();
+      }
+      const saved = toSavedFood(input);
+      if ('error' in saved) return {result: saved};
+
+      const note = estimateNote ?? saved.note;
+      const action = await createAction(ctx, 'saved_food', saved.food, {note});
+      return {
+        result: {proposed: savedFoodResult(saved.food), note, status: FOOD_PROPOSAL_RESULT},
         action,
       };
     },

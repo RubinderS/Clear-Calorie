@@ -3,9 +3,9 @@ import {getServerSession} from 'next-auth/next';
 import {authOptions} from '@/lib/auth-options';
 import {
   MAX_API_TOKENS,
-  apiTokenNameSchema,
   generateApiToken,
   hashApiToken,
+  newApiTokenSchema,
   tokenDisplayPrefix,
 } from '@/lib/api-tokens';
 import {countApiTokens, createApiToken, deleteApiToken} from '@/lib/data/api-tokens';
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   }
   const userId = session.user.id;
 
-  const parsed = apiTokenNameSchema.safeParse(await request.json().catch(() => null));
+  const parsed = newApiTokenSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({error: 'Invalid input'}, {status: 400});
   }
@@ -36,6 +36,7 @@ export async function POST(request: Request) {
     name: parsed.data.name,
     tokenHash: hashApiToken(token),
     prefix: tokenDisplayPrefix(token),
+    canAddFoods: parsed.data.canAddFoods,
   });
 
   return NextResponse.json(

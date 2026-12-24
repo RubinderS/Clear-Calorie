@@ -1,10 +1,14 @@
 import type {APIRequestContext} from '@playwright/test';
 import {test, expect} from '../../fixtures/test';
-import {seedFood, seedWeight} from '../../fixtures/db';
+import {seedFood, seedSavedFood, seedWeight} from '../../fixtures/db';
 import {daysAgoIn, noonDaysAgo} from '../../fixtures/dates';
 
-async function createToken(api: APIRequestContext, name = 'Laptop') {
-  const response = await api.post('/api/api-tokens', {data: {name}});
+async function createToken(
+  api: APIRequestContext,
+  name = 'Laptop',
+  permissions: {canAddFoods?: boolean} = {},
+) {
+  const response = await api.post('/api/api-tokens', {data: {name, ...permissions}});
   expect(response.status()).toBe(201);
   return (await response.json()) as {id: string; name: string; prefix: string; token: string};
 }
@@ -120,6 +124,8 @@ test.describe('MCP endpoint', () => {
     const names = (await list.json()).result.tools.map((tool: {name: string}) => tool.name);
     expect(names).toContain('get_food_logs');
     expect(names).toContain('get_daily_totals');
+    expect(names).toContain('get_saved_foods');
+    expect(names).not.toContain('add_saved_food');
     expect(names.filter((name: string) => name.startsWith('propose_'))).toEqual([]);
 
     const [stored] = await db.apiToken.findMany({where: {id}});
@@ -175,6 +181,60 @@ test.describe('MCP endpoint', () => {
       params: {name: 'propose_weight_log', arguments: {weight: 70}},
     });
     expect((await unknown.json()).error.code).toBe(-32602);
+  });
+
+  test('MCP-09 only a token allowed to can add foods', async ({api, request, db, user}) => {
+    const food = {name: '100g cooked rice', per100g: true, calories: 130, protein: 2.7, carbs: 28, fat: 0.3, saturatedFat: 0.1};
+    const add = {jsonrpc: '2.0', id: 1, method: 'tools/call', params: {name: 'add_saved_food', arguments: food}};
+
+    const readOnly = await createToken(api, 'Read-only');
+    expect((await (await mcp(request, readOnly.token, add)).json()).error.code).toBe(-32602);
+    // A token from before the permission existed.
+    await db.apiToken.update({where: {id: readOnly.id}, data: {canAddFoods: null}});
+    expect((await (await mcp(request, readOnly.token, add)).json()).error.code).toBe(-32602);
+    expect(await db.savedFoodItem.count({where: {userId: user.id}})).toBe(0);
+
+    const {token} = await createToken(api, 'Can add', {canAddFoods: true});
+    const list = await mcp(request, token, {jsonrpc: '2.0', id: 2, method: 'tools/list'});
+    const tool = (await list.json()).result.tools.find(
+      ({name}: {name: string}) => name === 'add_saved_food',
+    );
+    expect(tool.annotations).toMatchObject({readOnlyHint: false, destructiveHint: false});
+
+    const added = await callTool(request, token, 'add_saved_food', food);
+    expect(added).toMatchObject({
+      isError: false,
+      data: {added: {name: 'cooked rice', nutritionIs: 'per 100 g', calories: 130}},
+    });
+    expect(await db.foodLog.count({where: {userId: user.id}})).toBe(0);
+
+    // Never changes a food the user has, whatever the case.
+    const again = await callTool(request, token, 'add_saved_food', {...food, name: 'Cooked Rice', calories: 1});
+    expect(again.isError).toBe(true);
+    expect(again.data.error).toContain('already a food called "cooked rice"');
+    // Energy in kJ passed as kcal, and no energy at all.
+    for (const wrong of [{name: 'Oats', per100g: true, calories: 1590}, {name: 'Oats', per100g: true}, {name: 'Oats'}]) {
+      expect((await callTool(request, token, 'add_saved_food', wrong)).isError).toBe(true);
+    }
+
+    const foods = await callTool(request, token, 'get_saved_foods', {search: 'RICE'});
+    expect(foods.data).toMatchObject({count: 1, foods: [{name: 'cooked rice', calories: 130}]});
+  });
+
+  test("MCP-10 foods are read and added only for the token's owner", async ({
+    api,
+    request,
+    db,
+    user,
+    makeUser,
+  }) => {
+    const other = await makeUser();
+    await seedSavedFood(db, other.id, {name: 'Theirs'});
+    const {token} = await createToken(api, 'Can add', {canAddFoods: true});
+    expect((await callTool(request, token, 'get_saved_foods')).data.count).toBe(0);
+    await callTool(request, token, 'add_saved_food', {name: 'Theirs', per100g: false, calories: 5});
+    expect(await db.savedFoodItem.count({where: {userId: user.id}})).toBe(1);
+    expect(await db.savedFoodItem.count({where: {userId: other.id}})).toBe(1);
   });
 
   test('MCP-08 GET is not offered and browsers from other origins are refused', async ({

@@ -75,6 +75,12 @@ export function FoodsManager({
   aiEnabled: boolean;
 }) {
   const [foods, setFoods] = useState(() => [...initialFoods].sort(byName));
+  // The coach can add foods while this page is open, which reloads it.
+  const [loaded, setLoaded] = useState(initialFoods);
+  if (loaded !== initialFoods) {
+    setLoaded(initialFoods);
+    setFoods([...initialFoods].sort(byName));
+  }
   const [search, setSearch] = useState('');
   // The food being edited, 'new' for a new one, or null when closed.
   const [editing, setEditing] = useState<SavedFood | 'new' | null>(null);

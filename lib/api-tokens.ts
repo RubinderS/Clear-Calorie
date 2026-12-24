@@ -10,8 +10,9 @@ export const MAX_API_TOKENS = 10;
 /** Characters of the token kept to tell tokens apart, prefix included. */
 const DISPLAY_CHARS = TOKEN_PREFIX.length + 6;
 
-export const apiTokenNameSchema = z.object({
+export const newApiTokenSchema = z.object({
   name: z.string().trim().min(1).max(50),
+  canAddFoods: z.boolean().default(false),
 });
 
 /** A new random token: 32 bytes, URL-safe. Shown to the user once. */

@@ -96,6 +96,7 @@ export default async function ProfilePage() {
               id: token.id,
               name: token.name,
               prefix: token.prefix,
+              canAddFoods: Boolean(token.canAddFoods),
               created: formatDay(token.createdAt),
               lastUsed: token.lastUsedAt && formatDay(token.lastUsedAt),
             }))}

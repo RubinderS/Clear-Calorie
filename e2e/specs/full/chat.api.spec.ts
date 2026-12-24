@@ -1,6 +1,6 @@
 import type {APIRequestContext} from '@playwright/test';
 import {test, expect} from '../../fixtures/test';
-import {seedFood} from '../../fixtures/db';
+import {seedFood, seedSavedFood} from '../../fixtures/db';
 import {FOOD_ESTIMATE} from '../../mocks/data';
 
 type ChatEvent = {type: string; [key: string]: unknown};
@@ -223,4 +223,46 @@ test('CHAT-09 food search ignores case and matches text literally', async ({api,
   // Regex characters in the search must not be read as a pattern.
   const literal = await chat(api, `[ai:chat-search-literal] rice? ${user.id}`);
   expect(literal.text).toBe('Found: Rice (1.5 cups)');
+});
+
+test('CHAT-10 a food from a label is saved on confirm, and logs nothing', async ({api, db, user}) => {
+  const {events, text} = await chat(api, `[ai:chat-save-food] add oats ${user.id}`);
+  const action = events.find((event) => event.type === 'action')?.action as {id: string};
+  expect(action).toMatchObject({
+    kind: 'saved_food',
+    status: 'pending',
+    entry: {name: 'Rolled oats', per100g: true, calories: 380, protein: 13},
+  });
+  expect(text).toBe("I've proposed Rolled oats for your foods.");
+  expect(await db.savedFoodItem.count({where: {userId: user.id}})).toBe(0);
+
+  const confirm = () =>
+    api.post(`/api/chat/actions/${action.id}`, {data: {decision: 'confirm'}});
+  // Added by hand in the meantime: the card must not overwrite it.
+  const own = await seedSavedFood(db, user.id, {name: 'rolled oats', calories: 1});
+  const refused = await confirm();
+  expect(refused.status()).toBe(409);
+  expect(await refused.json()).toEqual({error: 'There is already a food called "rolled oats".'});
+  await api.delete(`/api/saved-food?id=${own.id}`);
+
+  expect((await confirm()).status()).toBe(200);
+  expect((await confirm()).status()).toBe(409);
+  expect(await db.savedFoodItem.findMany({where: {userId: user.id}})).toEqual([
+    expect.objectContaining({name: 'Rolled oats', calories: 380, per100g: true, isPinned: false}),
+  ]);
+  expect(await db.foodLog.count({where: {userId: user.id}})).toBe(0);
+
+  const duplicate = await chat(api, `[ai:chat-save-food] again ${user.id}`);
+  expect(duplicate.text).toContain('already on their Foods page');
+  expect(duplicate.events.some((event) => event.type === 'action')).toBe(false);
+});
+
+test('CHAT-11 a food without numbers is estimated for 100 g', async ({api, mock, user}) => {
+  const {events} = await chat(api, `[ai:chat-save-food-estimate] add paneer ${user.id}`);
+  const action = events.find((event) => event.type === 'action')?.action;
+  expect(action).toMatchObject({
+    entry: {name: 'Mock paneer', per100g: true, calories: FOOD_ESTIMATE.calories},
+    note: `AI estimate. Check the numbers. ${FOOD_ESTIMATE.assumptions}`,
+  });
+  expect(await mock.requests('100g Mock paneer')).not.toEqual([]);
 });

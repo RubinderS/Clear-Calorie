@@ -10,28 +10,9 @@ import {
   updateSavedFood,
   upsertSavedFood,
 } from '@/lib/data/saved-items';
+import {savedFoodSchema} from '@/lib/saved-food';
 
-const savedFoodSchema = z
-  .object({
-    id: z.string().optional(),
-    name: z.string().min(1),
-    calories: z.number().finite().min(0),
-    protein: z.number().finite().min(0).default(0),
-    carbs: z.number().finite().min(0).default(0),
-    fat: z.number().finite().min(0).default(0),
-    saturatedFat: z.number().finite().min(0).default(0),
-    per100g: z.boolean().default(false),
-    isPinned: z.boolean().default(false),
-  })
-  .superRefine((data, ctx) => {
-    if (data.saturatedFat > data.fat) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'Saturated fat cannot exceed total fat',
-        path: ['saturatedFat'],
-      });
-    }
-  });
+const requestSchema = savedFoodSchema.and(z.object({id: z.string().optional()}));
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -58,7 +39,7 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const parsed = savedFoodSchema.safeParse(body);
+    const parsed = requestSchema.safeParse(body);
 
     if (!parsed.success) {
       return NextResponse.json({error: 'Invalid input'}, {status: 400});

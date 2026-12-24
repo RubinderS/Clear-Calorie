@@ -12,6 +12,7 @@ export type McpTokenView = {
   id: string;
   name: string;
   prefix: string;
+  canAddFoods: boolean;
   /** Formatted on the server, in the user's timezone. */
   created: string;
   lastUsed: string | null;
@@ -106,10 +107,11 @@ function CopyBlock({label, text}: {label: string; text: string}) {
   );
 }
 
-/** Tokens that let Claude Code (or any MCP client) read the user's data. */
+/** Tokens that let Claude Code (or any MCP client) read the user's data, and add foods if allowed. */
 export function McpAccessCard({tokens}: {tokens: McpTokenView[]}) {
   const router = useRouter();
   const [name, setName] = useState('');
+  const [canAddFoods, setCanAddFoods] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedToken | null>(null);
@@ -121,7 +123,7 @@ export function McpAccessCard({tokens}: {tokens: McpTokenView[]}) {
     const response = await fetch('/api/api-tokens', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({name: name.trim()}),
+      body: JSON.stringify({name: name.trim(), canAddFoods}),
     });
     setLoading(false);
 
@@ -129,6 +131,7 @@ export function McpAccessCard({tokens}: {tokens: McpTokenView[]}) {
       const data = (await response.json()) as CreatedToken;
       setCreated({name: data.name, token: data.token});
       setName('');
+      setCanAddFoods(false);
       router.refresh();
     } else {
       const data = await response.json().catch(() => null);
@@ -160,7 +163,8 @@ export function McpAccessCard({tokens}: {tokens: McpTokenView[]}) {
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
           Let Claude Code or another MCP client read your logs, plan, weight,
-          measurements and reports for analysis. Access is read-only.
+          measurements and reports for analysis. Access is read-only, unless you
+          let a token add foods to your Foods page.
         </p>
 
         {created && (
@@ -191,7 +195,8 @@ export function McpAccessCard({tokens}: {tokens: McpTokenView[]}) {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{token.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    <span className="font-mono">{token.prefix}…</span> · Created{' '}
+                    <span className="font-mono">{token.prefix}…</span> ·{' '}
+                    {token.canAddFoods ? 'Can add foods' : 'Read-only'} · Created{' '}
                     {token.created} ·{' '}
                     {token.lastUsed ? `Last used ${token.lastUsed}` : 'Never used'}
                   </p>
@@ -210,21 +215,35 @@ export function McpAccessCard({tokens}: {tokens: McpTokenView[]}) {
           </ul>
         )}
 
-        <form onSubmit={handleCreate} className="flex items-end gap-2">
-          <div className="flex min-w-0 flex-1 flex-col space-y-2">
-            <Label htmlFor="mcpTokenName">Token name</Label>
-            <Input
-              id="mcpTokenName"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              maxLength={50}
-              placeholder="e.g. Laptop"
-              required
-            />
+        <form onSubmit={handleCreate} className="space-y-3">
+          <div className="flex items-end gap-2">
+            <div className="flex min-w-0 flex-1 flex-col space-y-2">
+              <Label htmlFor="mcpTokenName">Token name</Label>
+              <Input
+                id="mcpTokenName"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                maxLength={50}
+                placeholder="e.g. Laptop"
+                required
+              />
+            </div>
+            <Button type="submit" disabled={loading || !name.trim()} className="h-11">
+              {loading ? 'Creating...' : 'Create token'}
+            </Button>
           </div>
-          <Button type="submit" disabled={loading || !name.trim()} className="h-11">
-            {loading ? 'Creating...' : 'Create token'}
-          </Button>
+          <div className="flex items-center gap-2">
+            <input
+              id="mcpCanAddFoods"
+              type="checkbox"
+              checked={canAddFoods}
+              onChange={(event) => setCanAddFoods(event.target.checked)}
+              className="h-4 w-4 rounded border-input accent-primary"
+            />
+            <Label htmlFor="mcpCanAddFoods" className="cursor-pointer font-normal">
+              Let it add foods to my Foods page
+            </Label>
+          </div>
         </form>
 
         {error && (

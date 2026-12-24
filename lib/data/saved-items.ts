@@ -1,5 +1,7 @@
 import {nanoid} from 'nanoid';
 import {db} from '@/lib/db';
+import {FoodExistsError} from '@/lib/saved-food';
+import {isUniqueViolation} from './errors';
 import {toPlain, toPlainAll} from './plain';
 import type {SavedExerciseItem, SavedFoodItem} from './types';
 
@@ -38,6 +40,26 @@ export async function upsertSavedFood(
     .orFail()
     .lean();
   return toPlain(SavedFoodItem, doc);
+}
+
+/** Adds a food, or throws FoodExistsError rather than change one the user has. */
+export async function createSavedFood(
+  userId: string,
+  data: SavedFoodFields,
+): Promise<SavedFoodItem> {
+  const {SavedFoodItem} = await db();
+  const name = data.name.toLowerCase();
+  const existing = (await listSavedFood(userId)).find(
+    (food) => food.name.toLowerCase() === name,
+  );
+  if (existing) throw new FoodExistsError(existing.name);
+  try {
+    const doc = await SavedFoodItem.create({...data, userId});
+    return toPlain(SavedFoodItem, doc.toObject());
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new FoodExistsError(data.name);
+    throw error;
+  }
 }
 
 /** Updates the user's item by id, renaming it if the name changed. */

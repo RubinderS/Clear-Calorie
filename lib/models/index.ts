@@ -61,6 +61,7 @@ const apiTokenSchema = schema<T.ApiToken>('api_tokens', {
   name: {type: String, required: true},
   tokenHash: {type: String, required: true},
   prefix: {type: String, required: true},
+  canAddFoods: {type: Boolean, default: false},
   lastUsedAt: optional(Date),
 });
 apiTokenSchema.index({tokenHash: 1}, {unique: true});

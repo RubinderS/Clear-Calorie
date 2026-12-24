@@ -152,6 +152,12 @@ function handleChat(res: ServerResponse, messages: ChatMessage[]) {
       const names = (result.entries ?? []).map((entry: {name: string}) => entry.name);
       return respondStream(res, textChunks(result.error ?? `Found: ${names.sort().join(' | ')}`));
     }
+    if (scenario?.startsWith('chat-save-food')) {
+      return respondStream(
+        res,
+        textChunks(result.error ?? `I've proposed ${result.proposed?.name} for your foods.`),
+      );
+    }
     const text =
       scenario === 'chat-propose'
         ? `I've proposed ${result.proposed?.name ?? 'nothing'} for you to confirm.`
@@ -178,6 +184,27 @@ function handleChat(res: ServerResponse, messages: ChatMessage[]) {
     return respondStream(
       res,
       toolCallChunks('call_food', 'propose_food_log', {description: 'mock toast'}),
+    );
+  }
+  // Adds a food to the Foods page: from a label, or with no numbers to go on.
+  if (scenario === 'chat-save-food') {
+    return respondStream(
+      res,
+      toolCallChunks('call_save_food', 'propose_saved_food', {
+        name: 'Rolled oats',
+        per100g: true,
+        kilojoules: 1590,
+        protein: 13,
+        carbs: 58,
+        fat: 8,
+        saturatedFat: 1.4,
+      }),
+    );
+  }
+  if (scenario === 'chat-save-food-estimate') {
+    return respondStream(
+      res,
+      toolCallChunks('call_save_food', 'propose_saved_food', {name: 'Mock paneer', per100g: true}),
     );
   }
   // Builds a whole sequence in one proposal.

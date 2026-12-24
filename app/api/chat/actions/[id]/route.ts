@@ -28,8 +28,10 @@ import {
   resolveChatAction,
   setChatActionResult,
 } from '@/lib/data/chat';
+import {createSavedFood} from '@/lib/data/saved-items';
 import {createBodyMetricLogs, findBodyMetric} from '@/lib/data/body-metrics';
 import {getLogTime, getTodayDate, getUserTimeZone, toZoned} from '@/lib/timezone';
+import {FoodExistsError, savedFoodSchema} from '@/lib/saved-food';
 import {createWeightLog, weightSchema} from '@/lib/weight';
 
 const decisionSchema = z.object({
@@ -70,6 +72,11 @@ async function createEntry(
     if (!parsed.success) throw new InvalidEntryError();
     const {loggedAt} = logTimeOf(payload, timeZone);
     return (await createFoodLog(userId, parsed.data, loggedAt)).id;
+  }
+  if (kind === 'saved_food') {
+    const parsed = savedFoodSchema.safeParse(entry);
+    if (!parsed.success) throw new InvalidEntryError();
+    return (await createSavedFood(userId, parsed.data)).id;
   }
   if (kind === 'exercise') {
     const parsed = exerciseLogSchema.safeParse(entry);
@@ -154,11 +161,11 @@ export async function POST(
 
   // Entries are logged for the day their card names. Older cards without one
   // were for the day they were proposed, but log now, so one from an earlier
-  // day can't be confirmed; it would count towards the wrong day. Plan
-  // changes aren't tied to a day.
+  // day can't be confirmed; it would count towards the wrong day. Saved foods
+  // and plan changes aren't tied to a day.
   const payload = parseActionPayload(action.payload);
-  const isPlanAction = action.kind === 'plan' || action.kind === 'links';
-  if (confirm && action.status === 'pending' && !isPlanAction && !payload.date) {
+  const isLogEntry = !['saved_food', 'plan', 'links'].includes(action.kind);
+  if (confirm && action.status === 'pending' && isLogEntry && !payload.date) {
     const timeZone = await getUserTimeZone();
     const proposedOn = format(toZoned(action.createdAt, timeZone), 'yyyy-MM-dd');
     if (proposedOn !== getTodayDate(timeZone)) {
@@ -204,7 +211,7 @@ export async function POST(
         {status: 409},
       );
     }
-    if (error instanceof ConflictError) {
+    if (error instanceof ConflictError || error instanceof FoodExistsError) {
       return NextResponse.json({error: error.message}, {status: 409});
     }
     if (error instanceof PlannedExerciseError) {

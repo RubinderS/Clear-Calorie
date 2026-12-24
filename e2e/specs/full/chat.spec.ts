@@ -104,6 +104,26 @@ test.describe('desktop drawer', () => {
     await expect(page.getByText(String(FOOD_ESTIMATE.calories)).first()).toBeVisible();
   });
 
+  test('CHAT-UI-13 a confirmed food shows on the Foods page', async ({authedPage: page}) => {
+    await page.goto('/foods');
+    await page.getByRole('button', {name: 'Ask coach'}).click();
+    await ask(page, '[ai:chat-save-food] Add these oats to my foods');
+
+    const card = page.getByTestId('chat-action');
+    await expect(card).toContainText('Add to your foods');
+    await expect(card).toContainText('Rolled oats');
+    await expect(card).toContainText('Per 100 g');
+    await expect(card).toContainText('380 kcal');
+    // Saving a food logs nothing, so the card names no day.
+    await expect(card).not.toContainText('today');
+    await card.getByRole('button', {name: 'Add', exact: true}).click();
+    await expect(card.getByText('Added to your foods')).toBeVisible();
+    // The page behind refreshes with the new food.
+    await expect(
+      page.getByRole('list', {name: 'My foods'}).getByRole('listitem'),
+    ).toHaveText([/^Rolled oats\s*Per 100 g\s*380 kcal/]);
+  });
+
   test('CHAT-UI-08 a confirmed plan change updates the exercise plan', async ({
     authedPage: page,
     db,

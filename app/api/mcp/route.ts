@@ -50,7 +50,9 @@ export async function POST(request: Request) {
     return NextResponse.json(rpcError(null, ERROR.parse, 'Parse error'), {status: 400});
   }
 
-  const server = createMcpServer(user.id, user.timeZone ?? DEFAULT_TIMEZONE);
+  const server = createMcpServer(user.id, user.timeZone ?? DEFAULT_TIMEZONE, {
+    canAddFoods: Boolean(apiToken.canAddFoods),
+  });
   const response = await handleMcpBody(body, server);
   return response ? NextResponse.json(response) : new Response(null, {status: 202});
 }

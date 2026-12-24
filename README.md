@@ -42,7 +42,8 @@ and get an AI-written review of your week, all on your own server.
   plan, weight and reports, and can propose entries for you to confirm.
 - **🔌 Claude Code access (MCP).** Connect Claude Code or any MCP client with
   a personal token and have it analyse your logs, plan, weight and reports.
-  Read-only, and it works without configuring an AI service.
+  Read-only unless you let a token add foods, and it works without configuring
+  an AI service.
 - **🌗 Light and dark themes**, with layouts built for both desktop and mobile.
 
 The AI features work with any OpenAI-compatible API (OpenAI, OpenRouter, Groq,
@@ -147,9 +148,10 @@ limiting (Upstash) and verification emails (Resend).
 
 ## 🔌 Claude Code (MCP)
 
-ClearCalorie serves a read-only [MCP](https://modelcontextprotocol.io) server
+ClearCalorie serves an [MCP](https://modelcontextprotocol.io) server
 at `/api/mcp`, so Claude Code (or any MCP client) can look at your data and do
-the analysis.
+the analysis. Tokens are read-only unless you tick **Let it add foods to my
+Foods page** when creating one.
 
 1. Open **Profile → Claude Code access (MCP)**, name a token and create it.
    The token is shown once; only a hash is stored.
@@ -164,8 +166,10 @@ the analysis.
    calorie average?"*
 
 The tools are the AI coach's lookups: profile and goals, daily totals, food
-and exercise logs, the exercise plan, weight, body measurements, weekly
-reports and the exercise catalog. One call reads up to 366 days, and dates are
+and exercise logs, saved foods, the exercise plan, weight, body measurements, weekly
+reports and the exercise catalog. A token allowed to add
+foods also gets `add_saved_food`, which can't change or delete existing ones.
+One call reads up to 366 days, and dates are
 days in your timezone (as last seen by the app). Revoke a token on the same
 card to cut its access. Use HTTPS when the server is reachable beyond your own
 network, since the token travels in a header.

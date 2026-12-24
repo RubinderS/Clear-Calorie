@@ -3,6 +3,7 @@ import {findChatThreadWithItems, listChatThreads} from '@/lib/data/chat';
 
 export type ChatActionKind =
   | 'food'
+  | 'saved_food'
   | 'exercise'
   | 'planned'
   | 'weight'
@@ -11,7 +12,7 @@ export type ChatActionKind =
   | 'links';
 export type ChatActionStatus = 'pending' | 'confirmed' | 'dismissed';
 
-/** A proposed log entry or plan change as the chat UI shows it. */
+/** A proposed log entry, saved food or plan change as the chat UI shows it. */
 export type ChatActionView = {
   id: string;
   kind: ChatActionKind;

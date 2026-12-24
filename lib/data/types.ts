@@ -33,6 +33,8 @@ export type ApiToken = {
   tokenHash: string;
   // The token's first characters, so the user can tell tokens apart
   prefix: string;
+  // Whether it can add foods to the Foods page; null on older tokens: read-only
+  canAddFoods: boolean | null;
   // Updated at most once a minute
   lastUsedAt: Date | null;
   createdAt: Date;
@@ -365,7 +367,7 @@ export type ChatAction = {
   id: string;
   threadId: string;
   userId: string;
-  // "food" | "exercise" | "weight" | "plan"
+  // A ChatActionKind, e.g. "food" or "plan"
   kind: string;
   // JSON: the entry as the log API takes it, or the plan change
   payload: string;

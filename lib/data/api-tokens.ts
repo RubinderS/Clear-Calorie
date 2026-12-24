@@ -6,7 +6,7 @@ import type {ApiToken} from './types';
 const LAST_USED_RESOLUTION_MS = 60_000;
 
 export async function createApiToken(
-  data: Pick<ApiToken, 'userId' | 'name' | 'tokenHash' | 'prefix'>,
+  data: Pick<ApiToken, 'userId' | 'name' | 'tokenHash' | 'prefix' | 'canAddFoods'>,
 ): Promise<ApiToken> {
   const {ApiToken} = await db();
   const doc = await ApiToken.create(data);

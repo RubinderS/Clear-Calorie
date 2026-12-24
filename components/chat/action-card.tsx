@@ -6,6 +6,7 @@ import {format, isToday, isYesterday, parseISO} from 'date-fns';
 import {
   AlertTriangle,
   ArrowRight,
+  Apple,
   CalendarDays,
   Check,
   Dumbbell,
@@ -14,6 +15,7 @@ import {
   Scale,
   Utensils,
 } from 'lucide-react';
+import {FoodBasisBadge} from '@/components/food-basis-badge';
 import {Button} from '@/components/ui/button';
 import {formatMetricValue, metricEntrySchema} from '@/lib/body-metrics';
 import {formatExerciseDetail, type ExerciseSet} from '@/lib/exercise';
@@ -28,6 +30,7 @@ import {cn} from '@/lib/utils';
 
 const KIND = {
   food: {icon: Utensils, label: 'Log food'},
+  saved_food: {icon: Apple, label: 'Add to your foods'},
   exercise: {icon: Dumbbell, label: 'Log exercise'},
   planned: {icon: Dumbbell, label: 'Tick off planned exercise'},
   weight: {icon: Scale, label: 'Log weight'},
@@ -45,6 +48,7 @@ const PLAN_LABEL = {
 /** The confirm button says what it does, then what it's doing, then what it did. */
 type ConfirmText = {verb: string; busy: string; done: string};
 const LOG_CONFIRM: ConfirmText = {verb: 'Log', busy: 'Logging…', done: 'Logged'};
+const SAVED_FOOD_CONFIRM: ConfirmText = {verb: 'Add', busy: 'Adding…', done: 'Added to your foods'};
 const PLAN_CONFIRM: Record<StoredPlanChange['operation'], ConfirmText> = {
   add: {verb: 'Add', busy: 'Adding…', done: 'Added to plan'},
   update: {verb: 'Update', busy: 'Updating…', done: 'Plan updated'},
@@ -177,11 +181,14 @@ function Summary({action}: {action: ChatActionView}) {
     );
   }
   if (action.kind === 'links') return <LinksSummary action={action} />;
-  if (action.kind === 'food') {
+  if (action.kind === 'food' || action.kind === 'saved_food') {
     const alert = entry.healthAlert as {level: string; message: string} | null | undefined;
     return (
       <>
-        <p className="font-medium">{String(entry.name ?? '')}</p>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <p className="font-medium">{String(entry.name ?? '')}</p>
+          {action.kind === 'saved_food' && <FoodBasisBadge per100g={entry.per100g === true} />}
+        </div>
         <p className="text-sm text-muted-foreground">
           {Math.round(num(entry.calories))} kcal · P {num(entry.protein)}g · C {num(entry.carbs)}g · F{' '}
           {num(entry.fat)}g (sat {num(entry.saturatedFat)}g)
@@ -232,7 +239,7 @@ function Summary({action}: {action: ChatActionView}) {
   return <p className="font-medium">{num(entry.weight)} kg</p>;
 }
 
-/** A log entry or plan change the coach proposed, with a button to do it and Dismiss. */
+/** A log entry, saved food or plan change the coach proposed, with a button to do it and Dismiss. */
 export function ActionCard({
   action,
   onStatusChange,
@@ -257,7 +264,9 @@ export function ActionCard({
         ? planChange
           ? PLAN_CONFIRM[planChange.operation]
           : PLAN_FALLBACK
-        : LOG_CONFIRM;
+        : action.kind === 'saved_food'
+          ? SAVED_FOOD_CONFIRM
+          : LOG_CONFIRM;
 
   async function decide(decision: 'confirm' | 'dismiss') {
     setBusy(decision);
@@ -294,9 +303,12 @@ export function ActionCard({
       <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         <Icon aria-hidden className="size-4" />
         {label}
-        <span className="font-normal normal-case tracking-normal">
-          · {cardDay(action)}
-        </span>
+        {/* A saved food isn't eaten on any day. */}
+        {action.kind !== 'saved_food' && (
+          <span className="font-normal normal-case tracking-normal">
+            · {cardDay(action)}
+          </span>
+        )}
       </div>
       <Summary action={action} />
       {action.note && (
