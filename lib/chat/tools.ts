@@ -252,6 +252,43 @@ const REPORT_METRIC_FIELDS = [
   'prevWeightAvg',
 ] as const;
 
+/** planChangeArgsSchema as a tool's JSON Schema properties. */
+export const PLAN_CHANGE_PROPERTIES = {
+  operation: {type: 'string', enum: ['add', 'update', 'remove']},
+  exerciseId: {type: 'string', description: 'The exercise id from get_exercise_plan; required for update and remove'},
+  catalogId: {type: 'string', description: 'The built-in exercise id from search_exercise_catalog; required for add. For update, links the exercise and renames it to the built-in name'},
+  type: {type: 'string', enum: ['TIME', 'STRENGTH'], description: 'TIME for cardio or timed work, STRENGTH for sets and reps. Defaults to the built-in exercise type for add'},
+  days: {type: 'array', items: {type: 'string', enum: WEEKDAYS.map(({name}) => name)}, description: 'Every weekday it is planned on; required for add'},
+  sets: {type: 'integer', description: 'For STRENGTH'},
+  reps: {type: 'integer', description: 'Reps per set, for STRENGTH'},
+  weight: {type: 'number', description: 'Load in kg for every set, for STRENGTH; 0 for none'},
+  durationMin: {type: 'integer', description: 'Minutes, for TIME'},
+  notes: {type: 'string', description: 'Replaces the notes; empty to clear'},
+  sides: {
+    type: 'string',
+    enum: [...SIDES],
+    description:
+      "For the user's own exercises only: \"both\" sides together, \"each\" to do every set on the left then the right (e.g. a single-leg or single-arm move), or \"alternate\" to swap sides every rep",
+  },
+  name: {type: 'string', description: 'For a sequence: its name, e.g. "Cardio circuit"; required to add one'},
+  steps: {
+    type: 'array',
+    description:
+      'For a sequence: every step in order, each one set of one built-in exercise. Repeat a step for more sets; there are no rounds. For update, the full new list',
+    items: {
+      type: 'object',
+      properties: {
+        catalogId: {type: 'string', description: 'The built-in exercise id from search_exercise_catalog'},
+        reps: {type: 'integer', description: 'Reps for this step; give reps or durationSec'},
+        durationSec: {type: 'integer', description: 'Seconds for this step, e.g. 45 for timed cardio'},
+        weight: {type: 'number', description: 'Load in kg; omit for none'},
+        restSec: {type: 'integer', description: 'Break before this step in seconds; defaults to 60, 0 for none. Ignored on the first step'},
+      },
+      required: ['catalogId'],
+    },
+  },
+};
+
 const PROPOSAL_RESULT =
   'Shown to the user as a card with Confirm and Dismiss buttons. Nothing is logged until they confirm. Briefly tell them what you proposed and, if it is not for today, which day; do not say it was logged.';
 const PLAN_PROPOSAL_RESULT =
@@ -827,41 +864,7 @@ export const TOOLS = {
     schema: planChangeArgsSchema,
     parameters: {
       type: 'object',
-      properties: {
-        operation: {type: 'string', enum: ['add', 'update', 'remove']},
-        exerciseId: {type: 'string', description: 'The exercise id from get_exercise_plan; required for update and remove'},
-        catalogId: {type: 'string', description: 'The built-in exercise id from search_exercise_catalog; required for add. For update, links the exercise and renames it to the built-in name'},
-        type: {type: 'string', enum: ['TIME', 'STRENGTH'], description: 'TIME for cardio or timed work, STRENGTH for sets and reps. Defaults to the built-in exercise type for add'},
-        days: {type: 'array', items: {type: 'string', enum: WEEKDAYS.map(({name}) => name)}, description: 'Every weekday it is planned on; required for add'},
-        sets: {type: 'integer', description: 'For STRENGTH'},
-        reps: {type: 'integer', description: 'Reps per set, for STRENGTH'},
-        weight: {type: 'number', description: 'Load in kg for every set, for STRENGTH; 0 for none'},
-        durationMin: {type: 'integer', description: 'Minutes, for TIME'},
-        notes: {type: 'string', description: 'Replaces the notes; empty to clear'},
-        sides: {
-          type: 'string',
-          enum: [...SIDES],
-          description:
-            "For the user's own exercises only: \"both\" sides together, \"each\" to do every set on the left then the right (e.g. a single-leg or single-arm move), or \"alternate\" to swap sides every rep",
-        },
-        name: {type: 'string', description: 'For a sequence: its name, e.g. "Cardio circuit"; required to add one'},
-        steps: {
-          type: 'array',
-          description:
-            'For a sequence: every step in order, each one set of one built-in exercise. Repeat a step for more sets; there are no rounds. For update, the full new list',
-          items: {
-            type: 'object',
-            properties: {
-              catalogId: {type: 'string', description: 'The built-in exercise id from search_exercise_catalog'},
-              reps: {type: 'integer', description: 'Reps for this step; give reps or durationSec'},
-              durationSec: {type: 'integer', description: 'Seconds for this step, e.g. 45 for timed cardio'},
-              weight: {type: 'number', description: 'Load in kg; omit for none'},
-              restSec: {type: 'integer', description: 'Break before this step in seconds; defaults to 60, 0 for none. Ignored on the first step'},
-            },
-            required: ['catalogId'],
-          },
-        },
-      },
+      properties: PLAN_CHANGE_PROPERTIES,
       required: ['operation'],
     },
     async run(args, ctx) {

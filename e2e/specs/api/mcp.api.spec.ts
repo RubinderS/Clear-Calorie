@@ -1,12 +1,12 @@
 import type {APIRequestContext} from '@playwright/test';
 import {test, expect} from '../../fixtures/test';
-import {seedFood, seedSavedFood, seedWeight} from '../../fixtures/db';
+import {seedExerciseGoal, seedFood, seedSavedFood, seedWeight} from '../../fixtures/db';
 import {daysAgoIn, noonDaysAgo} from '../../fixtures/dates';
 
 async function createToken(
   api: APIRequestContext,
   name = 'Laptop',
-  permissions: {canAddFoods?: boolean} = {},
+  permissions: {canAddFoods?: boolean; canLogFood?: boolean; canEditPlan?: boolean} = {},
 ) {
   const response = await api.post('/api/api-tokens', {data: {name, ...permissions}});
   expect(response.status()).toBe(201);
@@ -235,6 +235,172 @@ test.describe('MCP endpoint', () => {
     await callTool(request, token, 'add_saved_food', {name: 'Theirs', per100g: false, calories: 5});
     expect(await db.savedFoodItem.count({where: {userId: user.id}})).toBe(1);
     expect(await db.savedFoodItem.count({where: {userId: other.id}})).toBe(1);
+  });
+
+  test('MCP-11 each permission allows only its own tool', async ({api, request, db}) => {
+    const writes = {
+      canAddFoods: 'add_saved_food',
+      canLogFood: 'log_food',
+      canEditPlan: 'change_exercise_plan',
+    };
+    const writesOf = async (token: string) => {
+      const list = await mcp(request, token, {jsonrpc: '2.0', id: 1, method: 'tools/list'});
+      const {tools} = (await list.json()).result as {
+        tools: {name: string; annotations: {readOnlyHint: boolean}}[];
+      };
+      return tools.filter((tool) => !tool.annotations.readOnlyHint).map((tool) => tool.name);
+    };
+    for (const [permission, tool] of Object.entries(writes)) {
+      const {token} = await createToken(api, permission, {[permission]: true});
+      expect(await writesOf(token)).toEqual([tool]);
+      for (const other of Object.values(writes).filter((name) => name !== tool)) {
+        const call = await mcp(request, token, {
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'tools/call',
+          params: {name: other, arguments: {}},
+        });
+        expect((await call.json()).error.code).toBe(-32602);
+      }
+    }
+    // A token from before the permissions existed.
+    const old = await createToken(api, 'Old');
+    await db.apiToken.update({
+      where: {id: old.id},
+      data: {canAddFoods: null, canLogFood: null, canEditPlan: null},
+    });
+    expect(await writesOf(old.token)).toEqual([]);
+  });
+
+  test("MCP-12 logs food from the user's saved foods, exactly", async ({
+    api,
+    request,
+    db,
+    user,
+    makeUser,
+  }) => {
+    await seedSavedFood(db, user.id, {name: 'Cooked rice', calories: 130, protein: 2.7, per100g: true});
+    await seedSavedFood(db, user.id, {name: 'Protein shake', calories: 160, protein: 30});
+    await seedSavedFood(db, (await makeUser()).id, {name: 'Theirs', calories: 1, per100g: true});
+    const {token} = await createToken(api, 'Can log', {canLogFood: true});
+
+    const logged = await callTool(request, token, 'log_food', {
+      savedFoods: [{name: 'cooked rice', grams: 76}, {name: 'Protein shake'}],
+    });
+    expect(logged).toMatchObject({
+      isError: false,
+      data: {logged: {date: daysAgoIn(0), name: '76g Cooked rice, Protein shake', calories: 258.8, protein: 32.1}},
+    });
+    expect(await db.foodLog.findMany({where: {userId: user.id}})).toEqual([
+      expect.objectContaining({name: '76g Cooked rice, Protein shake', calories: 258.8}),
+    ]);
+
+    // Nothing is logged when part of the meal isn't clear, or isn't theirs.
+    for (const wrong of [
+      {savedFoods: [{name: 'Cooked rice', grams: 76}, {name: 'rice', grams: 10}]},
+      {savedFoods: [{name: 'Cooked rice'}]},
+      {savedFoods: [{name: 'Theirs', grams: 10}]},
+      {savedFoods: [{name: 'Cooked rice', grams: 76}], calories: 5},
+      {savedFoods: []},
+    ]) {
+      expect((await callTool(request, token, 'log_food', wrong)).isError).toBe(true);
+    }
+    expect(await db.foodLog.count({where: {userId: user.id}})).toBe(1);
+  });
+
+  test('MCP-13 logs other food with given numbers, today or earlier', async ({api, request, db, user}) => {
+    const {token} = await createToken(api, 'Can log', {canLogFood: true});
+    const logged = await callTool(request, token, 'log_food', {
+      name: '2 eggs',
+      kilojoules: 586,
+      protein: 12.6,
+      fat: 9.5,
+      saturatedFat: 3.1,
+      date: daysAgoIn(1),
+      time: '19:30',
+    });
+    expect(logged.isError).toBe(false);
+    expect(logged.data.logged).toMatchObject({name: '2 eggs', calories: 140.1, date: daysAgoIn(1)});
+    expect(logged.data.note).toContain('carbs');
+
+    const read = await callTool(request, token, 'get_food_logs');
+    expect(read.data.entries).toEqual([
+      expect.objectContaining({name: '2 eggs', date: daysAgoIn(1), time: '19:30'}),
+    ]);
+
+    const food = {name: 'Toast', calories: 90};
+    for (const wrong of [
+      {...food, date: daysAgoIn(-1)},
+      {...food, date: 'yesterday'},
+      {...food, time: '7pm'},
+      {...food, fat: 1, saturatedFat: 2},
+      {...food, calories: -1},
+      {name: 'Toast'},
+      {calories: 90},
+      {},
+    ]) {
+      expect((await callTool(request, token, 'log_food', wrong)).isError).toBe(true);
+    }
+    expect(await db.foodLog.count({where: {userId: user.id}})).toBe(1);
+  });
+
+  test('MCP-14 adds to the exercise plan and changes it, but never deletes', async ({
+    api,
+    request,
+    db,
+    user,
+    makeUser,
+  }) => {
+    const dip = await seedExerciseGoal(db, user.id, {
+      name: 'Bench dip',
+      sets: 3,
+      reps: 12,
+      notes: 'Slow',
+      days: [1, 5],
+    });
+    const theirs = await seedExerciseGoal(db, (await makeUser()).id, {name: 'Theirs', days: [1]});
+    const {token} = await createToken(api, 'Can plan', {canEditPlan: true});
+    const change = (args: Record<string, unknown>) =>
+      callTool(request, token, 'change_exercise_plan', args);
+
+    const press = {
+      operation: 'add',
+      catalogId: 'decline-dumbbell-press',
+      days: ['Friday'],
+      sets: 3,
+      reps: 12,
+      weight: 16,
+    };
+    const added = await change(press);
+    expect(added).toMatchObject({isError: false, data: {added: {name: 'Decline dumbbell press'}}});
+    const updated = await change({operation: 'update', exerciseId: dip.id, days: ['Monday']});
+    expect(updated.isError).toBe(false);
+    expect(updated.data.changes).toEqual([{label: 'Days', before: 'Mon, Fri', after: 'Mon'}]);
+
+    const {data} = await callTool(request, token, 'get_exercise_plan');
+    expect(data.plan).toEqual([
+      expect.objectContaining({id: dip.id, name: 'Bench dip', days: ['Monday'], detail: '3 × 12', notes: 'Slow'}),
+      expect.objectContaining({
+        id: added.data.added.id,
+        catalogId: 'decline-dumbbell-press',
+        days: ['Friday'],
+        detail: '3 × 12 @ 16',
+      }),
+    ]);
+
+    for (const wrong of [
+      press, // Already in the plan.
+      {...press, catalogId: 'made-up'},
+      {operation: 'add', catalogId: 'push-up', sets: 3, reps: 10},
+      {operation: 'update', exerciseId: theirs.id, days: ['Friday']},
+      {operation: 'remove', exerciseId: dip.id},
+    ]) {
+      expect((await change(wrong)).isError).toBe(true);
+    }
+    expect(await db.exerciseGoal.count({where: {userId: user.id}})).toBe(2);
+    expect(await db.exerciseGoal.findMany({where: {id: theirs.id}})).toEqual([
+      expect.objectContaining({name: 'Theirs', daysMask: theirs.daysMask}),
+    ]);
   });
 
   test('MCP-08 GET is not offered and browsers from other origins are refused', async ({

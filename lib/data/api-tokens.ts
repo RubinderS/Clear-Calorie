@@ -1,4 +1,5 @@
 import {db} from '@/lib/db';
+import type {TokenPermission} from '@/lib/api-tokens';
 import {toPlain, toPlainAll} from './plain';
 import type {ApiToken} from './types';
 
@@ -6,7 +7,7 @@ import type {ApiToken} from './types';
 const LAST_USED_RESOLUTION_MS = 60_000;
 
 export async function createApiToken(
-  data: Pick<ApiToken, 'userId' | 'name' | 'tokenHash' | 'prefix' | 'canAddFoods'>,
+  data: Pick<ApiToken, 'userId' | 'name' | 'tokenHash' | 'prefix' | TokenPermission>,
 ): Promise<ApiToken> {
   const {ApiToken} = await db();
   const doc = await ApiToken.create(data);

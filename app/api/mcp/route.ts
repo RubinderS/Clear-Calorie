@@ -1,5 +1,5 @@
 import {NextResponse} from 'next/server';
-import {bearerToken, hashApiToken} from '@/lib/api-tokens';
+import {bearerToken, hashApiToken, permissionsOf} from '@/lib/api-tokens';
 import {findApiTokenByHash} from '@/lib/data/api-tokens';
 import {findUserById} from '@/lib/data/users';
 import {ERROR, handleMcpBody, rpcError} from '@/lib/mcp/protocol';
@@ -50,9 +50,11 @@ export async function POST(request: Request) {
     return NextResponse.json(rpcError(null, ERROR.parse, 'Parse error'), {status: 400});
   }
 
-  const server = createMcpServer(user.id, user.timeZone ?? DEFAULT_TIMEZONE, {
-    canAddFoods: Boolean(apiToken.canAddFoods),
-  });
+  const server = createMcpServer(
+    user.id,
+    user.timeZone ?? DEFAULT_TIMEZONE,
+    permissionsOf(apiToken),
+  );
   const response = await handleMcpBody(body, server);
   return response ? NextResponse.json(response) : new Response(null, {status: 202});
 }

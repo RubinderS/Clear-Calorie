@@ -10,9 +10,27 @@ export const MAX_API_TOKENS = 10;
 /** Characters of the token kept to tell tokens apart, prefix included. */
 const DISPLAY_CHARS = TOKEN_PREFIX.length + 6;
 
+/** What a token may do besides reading; each is off unless the user ticks it. */
+export const TOKEN_PERMISSIONS = ['canAddFoods', 'canLogFood', 'canEditPlan'] as const;
+export type TokenPermission = (typeof TOKEN_PERMISSIONS)[number];
+export type TokenPermissions = Record<TokenPermission, boolean>;
+
+/** A stored token's permissions; one from before a permission existed lacks it. */
+export function permissionsOf(
+  token: Record<TokenPermission, boolean | null>,
+): TokenPermissions {
+  return {
+    canAddFoods: token.canAddFoods === true,
+    canLogFood: token.canLogFood === true,
+    canEditPlan: token.canEditPlan === true,
+  };
+}
+
 export const newApiTokenSchema = z.object({
   name: z.string().trim().min(1).max(50),
   canAddFoods: z.boolean().default(false),
+  canLogFood: z.boolean().default(false),
+  canEditPlan: z.boolean().default(false),
 });
 
 /** A new random token: 32 bytes, URL-safe. Shown to the user once. */

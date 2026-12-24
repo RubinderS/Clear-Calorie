@@ -33,8 +33,11 @@ export type ApiToken = {
   tokenHash: string;
   // The token's first characters, so the user can tell tokens apart
   prefix: string;
-  // Whether it can add foods to the Foods page; null on older tokens: read-only
+  // What it can do besides reading: add to the Foods page, log food eaten, and
+  // add or change planned exercises. Null on older tokens: not allowed
   canAddFoods: boolean | null;
+  canLogFood: boolean | null;
+  canEditPlan: boolean | null;
   // Updated at most once a minute
   lastUsedAt: Date | null;
   createdAt: Date;

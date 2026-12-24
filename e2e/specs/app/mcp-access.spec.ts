@@ -36,21 +36,29 @@ test.describe('Claude Code access', () => {
     expect(await db.apiToken.count({where: {userId: user.id}})).toBe(0);
   });
 
-  test('MCP-UI-02 a token can be allowed to add foods', async ({authedPage: page, db, user}) => {
+  test('MCP-UI-02 a token can be allowed to change things', async ({authedPage: page, db, user}) => {
     await page.goto('/profile');
     const panel = card(page, 'Claude Code access (MCP)');
-    const allow = panel.getByLabel('Let it add foods to my Foods page');
-    await expect(allow).not.toBeChecked();
+    const addFoods = panel.getByLabel('Add foods to my Foods page');
+    const logFood = panel.getByLabel('Log food I ate');
+    const editPlan = panel.getByLabel('Add and change exercises in my plan');
+    for (const box of [addFoods, logFood, editPlan]) await expect(box).not.toBeChecked();
     await panel.getByLabel('Token name').fill('Desktop');
-    await allow.check();
+    await logFood.check();
+    await editPlan.check();
     await panel.getByRole('button', {name: 'Create token'}).click();
     await expect(panel.getByRole('listitem').filter({hasText: 'Desktop'})).toContainText(
-      'Can add foods',
+      'Can log food, change plan',
     );
     // The next one is read-only again unless ticked.
-    await expect(allow).not.toBeChecked();
+    for (const box of [addFoods, logFood, editPlan]) await expect(box).not.toBeChecked();
     expect(await db.apiToken.findMany({where: {userId: user.id}})).toEqual([
-      expect.objectContaining({name: 'Desktop', canAddFoods: true}),
+      expect.objectContaining({
+        name: 'Desktop',
+        canAddFoods: false,
+        canLogFood: true,
+        canEditPlan: true,
+      }),
     ]);
   });
 });

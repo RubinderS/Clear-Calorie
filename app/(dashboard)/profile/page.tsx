@@ -2,6 +2,7 @@ import {format, parseISO, subDays} from 'date-fns';
 import {getServerSession} from 'next-auth/next';
 import {redirect} from 'next/navigation';
 import {authOptions} from '@/lib/auth-options';
+import {permissionsOf} from '@/lib/api-tokens';
 import {listApiTokens} from '@/lib/data/api-tokens';
 import {findLatestBodyFat} from '@/lib/data/body-metrics';
 import {findGoals} from '@/lib/data/goals';
@@ -96,7 +97,7 @@ export default async function ProfilePage() {
               id: token.id,
               name: token.name,
               prefix: token.prefix,
-              canAddFoods: Boolean(token.canAddFoods),
+              ...permissionsOf(token),
               created: formatDay(token.createdAt),
               lastUsed: token.lastUsedAt && formatDay(token.lastUsedAt),
             }))}

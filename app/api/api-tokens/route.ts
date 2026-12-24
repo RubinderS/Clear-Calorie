@@ -30,13 +30,14 @@ export async function POST(request: Request) {
     );
   }
 
+  const {name, ...permissions} = parsed.data;
   const token = generateApiToken();
   const created = await createApiToken({
     userId,
-    name: parsed.data.name,
+    name,
     tokenHash: hashApiToken(token),
     prefix: tokenDisplayPrefix(token),
-    canAddFoods: parsed.data.canAddFoods,
+    ...permissions,
   });
 
   return NextResponse.json(

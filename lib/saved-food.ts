@@ -75,8 +75,20 @@ const KJ_PER_KCAL = 4.184;
 /** Pure fat, the most energy 100 g of food can have, with room for rounding. */
 const MAX_KCAL_PER_100G = 910;
 
-export const hasEnergy = ({calories, kilojoules}: NewFood) =>
-  calories !== undefined || kilojoules !== undefined;
+type Energy = Pick<NewFood, 'calories' | 'kilojoules'>;
+
+/** The energy given, in kcal; undefined when none was. */
+export function kcalOf({calories, kilojoules}: Energy) {
+  return calories ?? (kilojoules === undefined ? undefined : roundNumber(kilojoules / KJ_PER_KCAL, 1));
+}
+
+export const hasEnergy = (food: Energy) => kcalOf(food) !== undefined;
+
+/** Says which macros were left out, and so saved as 0. */
+export function missingMacrosNote(food: Pick<NewFood, (typeof MACROS)[number][0]>) {
+  const missing = MACROS.filter(([key]) => food[key] === undefined).map(([, label]) => label);
+  return missing.length ? `Not given, so saved as 0: ${missing.join(', ')}.` : undefined;
+}
 
 /**
  * An assistant's food as it would be saved, with a note on numbers that were
@@ -88,9 +100,7 @@ export function toSavedFood(
   // The weight is typed when logging, so it isn't part of the food's name.
   const name = food.per100g ? parseFoodText(food.name).name : food.name;
   if (!name) return {error: 'name must name the food, not only an amount.'};
-  const calories =
-    food.calories ??
-    (food.kilojoules === undefined ? undefined : roundNumber(food.kilojoules / KJ_PER_KCAL, 1));
+  const calories = kcalOf(food);
   if (calories === undefined) return {error: 'calories or kilojoules is required.'};
 
   const parsed = savedFoodSchema.safeParse({...food, name, calories});
@@ -104,9 +114,5 @@ export function toSavedFood(
       return {error: 'Protein, carbs and fat add up to more than 100 g per 100 g. Check whether they are for a whole serve or pack.'};
     }
   }
-  const missing = MACROS.filter(([key]) => food[key] === undefined).map(([, label]) => label);
-  return {
-    food: saved,
-    note: missing.length ? `Not given, so saved as 0: ${missing.join(', ')}.` : undefined,
-  };
+  return {food: saved, note: missingMacrosNote(food)};
 }

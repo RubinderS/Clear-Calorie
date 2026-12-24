@@ -7,18 +7,31 @@ import {Button} from '@/components/ui/button';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
+import type {TokenPermission, TokenPermissions} from '@/lib/api-tokens';
 
-export type McpTokenView = {
+export type McpTokenView = TokenPermissions & {
   id: string;
   name: string;
   prefix: string;
-  canAddFoods: boolean;
   /** Formatted on the server, in the user's timezone. */
   created: string;
   lastUsed: string | null;
 };
 
 type CreatedToken = {name: string; token: string};
+
+/** Each permission's checkbox, and how the token list sums it up. */
+const PERMISSIONS: readonly {key: TokenPermission; label: string; short: string}[] = [
+  {key: 'canAddFoods', label: 'Add foods to my Foods page', short: 'add foods'},
+  {key: 'canLogFood', label: 'Log food I ate', short: 'log food'},
+  {key: 'canEditPlan', label: 'Add and change exercises in my plan', short: 'change plan'},
+];
+const READ_ONLY: TokenPermissions = {canAddFoods: false, canLogFood: false, canEditPlan: false};
+
+function describePermissions(token: TokenPermissions) {
+  const allowed = PERMISSIONS.filter(({key}) => token[key]).map(({short}) => short);
+  return allowed.length ? `Can ${allowed.join(', ')}` : 'Read-only';
+}
 
 /**
  * `navigator.clipboard` only exists on secure contexts (HTTPS or localhost), so a
@@ -107,11 +120,11 @@ function CopyBlock({label, text}: {label: string; text: string}) {
   );
 }
 
-/** Tokens that let Claude Code (or any MCP client) read the user's data, and add foods if allowed. */
+/** Tokens that let Claude Code (or any MCP client) read the user's data, and change it where allowed. */
 export function McpAccessCard({tokens}: {tokens: McpTokenView[]}) {
   const router = useRouter();
   const [name, setName] = useState('');
-  const [canAddFoods, setCanAddFoods] = useState(false);
+  const [permissions, setPermissions] = useState(READ_ONLY);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedToken | null>(null);
@@ -123,7 +136,7 @@ export function McpAccessCard({tokens}: {tokens: McpTokenView[]}) {
     const response = await fetch('/api/api-tokens', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({name: name.trim(), canAddFoods}),
+      body: JSON.stringify({name: name.trim(), ...permissions}),
     });
     setLoading(false);
 
@@ -131,7 +144,7 @@ export function McpAccessCard({tokens}: {tokens: McpTokenView[]}) {
       const data = (await response.json()) as CreatedToken;
       setCreated({name: data.name, token: data.token});
       setName('');
-      setCanAddFoods(false);
+      setPermissions(READ_ONLY);
       router.refresh();
     } else {
       const data = await response.json().catch(() => null);
@@ -163,8 +176,8 @@ export function McpAccessCard({tokens}: {tokens: McpTokenView[]}) {
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
           Let Claude Code or another MCP client read your logs, plan, weight,
-          measurements and reports for analysis. Access is read-only, unless you
-          let a token add foods to your Foods page.
+          measurements and reports for analysis. A token is read-only unless you
+          let it do more, and none can delete anything.
         </p>
 
         {created && (
@@ -196,7 +209,7 @@ export function McpAccessCard({tokens}: {tokens: McpTokenView[]}) {
                   <p className="truncate text-sm font-medium">{token.name}</p>
                   <p className="text-xs text-muted-foreground">
                     <span className="font-mono">{token.prefix}…</span> ·{' '}
-                    {token.canAddFoods ? 'Can add foods' : 'Read-only'} · Created{' '}
+                    {describePermissions(token)} · Created{' '}
                     {token.created} ·{' '}
                     {token.lastUsed ? `Last used ${token.lastUsed}` : 'Never used'}
                   </p>
@@ -232,18 +245,25 @@ export function McpAccessCard({tokens}: {tokens: McpTokenView[]}) {
               {loading ? 'Creating...' : 'Create token'}
             </Button>
           </div>
-          <div className="flex items-center gap-2">
-            <input
-              id="mcpCanAddFoods"
-              type="checkbox"
-              checked={canAddFoods}
-              onChange={(event) => setCanAddFoods(event.target.checked)}
-              className="h-4 w-4 rounded border-input accent-primary"
-            />
-            <Label htmlFor="mcpCanAddFoods" className="cursor-pointer font-normal">
-              Let it add foods to my Foods page
-            </Label>
-          </div>
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">Also let it (saved without asking you)</legend>
+            {PERMISSIONS.map(({key, label}) => (
+              <div key={key} className="flex items-center gap-2">
+                <input
+                  id={`mcp-${key}`}
+                  type="checkbox"
+                  checked={permissions[key]}
+                  onChange={(event) =>
+                    setPermissions({...permissions, [key]: event.target.checked})
+                  }
+                  className="h-4 w-4 rounded border-input accent-primary"
+                />
+                <Label htmlFor={`mcp-${key}`} className="cursor-pointer font-normal">
+                  {label}
+                </Label>
+              </div>
+            ))}
+          </fieldset>
         </form>
 
         {error && (

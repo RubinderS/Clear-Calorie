@@ -42,7 +42,8 @@ and get an AI-written review of your week, all on your own server.
   plan, weight and reports, and can propose entries for you to confirm.
 - **🔌 Claude Code access (MCP).** Connect Claude Code or any MCP client with
   a personal token and have it analyse your logs, plan, weight and reports.
-  Read-only unless you let a token add foods, and it works without configuring
+  Read-only unless you let a token add or log foods or change your exercise
+  plan, and it works without configuring
   an AI service.
 - **🌗 Light and dark themes**, with layouts built for both desktop and mobile.
 
@@ -150,8 +151,8 @@ limiting (Upstash) and verification emails (Resend).
 
 ClearCalorie serves an [MCP](https://modelcontextprotocol.io) server
 at `/api/mcp`, so Claude Code (or any MCP client) can look at your data and do
-the analysis. Tokens are read-only unless you tick **Let it add foods to my
-Foods page** when creating one.
+the analysis. Tokens are read-only unless you tick what else one may do when
+creating it.
 
 1. Open **Profile → Claude Code access (MCP)**, name a token and create it.
    The token is shown once; only a hash is stored.
@@ -167,8 +168,16 @@ Foods page** when creating one.
 
 The tools are the AI coach's lookups: profile and goals, daily totals, food
 and exercise logs, saved foods, the exercise plan, weight, body measurements, weekly
-reports and the exercise catalog. A token allowed to add
-foods also gets `add_saved_food`, which can't change or delete existing ones.
+reports and the exercise catalog. Each permission adds a tool:
+
+| Permission | Tool | What it does |
+| --- | --- | --- |
+| Add foods to my Foods page | `add_saved_food` | Saves a new food; never changes one you have |
+| Log food I ate | `log_food` | Logs a meal, today or earlier, calculated from your saved foods or with numbers it gives |
+| Add and change exercises in my plan | `change_exercise_plan` | Adds a built-in exercise to your weekly plan, or changes one in it |
+
+These save at once, without the coach's confirm cards, and nothing can be
+deleted over MCP.
 One call reads up to 366 days, and dates are
 days in your timezone (as last seen by the app). Revoke a token on the same
 card to cut its access. Use HTTPS when the server is reachable beyond your own
