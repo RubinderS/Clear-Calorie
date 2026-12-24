@@ -18,7 +18,7 @@ export function DesktopNav({items}: DesktopNavProps) {
           key={item.href}
           href={item.href}
           className={cn(
-            'rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+            'whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium transition-colors lg:px-3',
             pathname === item.href
               ? 'bg-accent text-accent-foreground'
               : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',

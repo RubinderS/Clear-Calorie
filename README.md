@@ -25,8 +25,9 @@ and get an AI-written review of your week, all on your own server.
 - **📊 Daily dashboard.** Rings for calories, protein, carbs, fat and today's
   exercise plan, a saturated fat limit, and weekly charts for calories,
   protein, exercise and weight.
-- **🍽️ Food logging.** Calories and macros per entry, saved foods for quick
-  re-logging, and optional **AI estimates**: type "2 eggs on toast with butter"
+- **🍽️ Food logging.** Calories and macros per entry, a Foods page
+  for the ones you eat often (per 100 g, so "76g rice" is calculated exactly,
+  or per serve), and optional **AI estimates**: type "2 eggs on toast with butter"
   and the AI fills in the numbers for you to review.
 - **🏋️ Exercise plan and workouts.** Plan exercises per weekday, run guided
   sets with a tempo, voice or tone cues and music, and compare against last

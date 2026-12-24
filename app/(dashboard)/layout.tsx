@@ -40,6 +40,7 @@ export default async function DashboardLayout({
   const navItems = [
     {href: '/dashboard', label: 'Dashboard'},
     {href: '/logs', label: 'Logs'},
+    {href: '/foods', label: 'Foods'},
     {href: '/exercise-plan', label: 'Exercise Plan'},
     {href: '/profile', label: 'Profile'},
     ...(aiEnabled

@@ -20,6 +20,7 @@ const savedFoodSchema = z
     carbs: z.number().finite().min(0).default(0),
     fat: z.number().finite().min(0).default(0),
     saturatedFat: z.number().finite().min(0).default(0),
+    per100g: z.boolean().default(false),
     isPinned: z.boolean().default(false),
   })
   .superRefine((data, ctx) => {

@@ -3,7 +3,6 @@ import {
   test,
   expect,
   nextApiRequest,
-  onNextDialog,
   trackRequests,
 } from '../../fixtures/test';
 import {seedSavedFood} from '../../fixtures/db';
@@ -27,8 +26,6 @@ function fields(form: Locator) {
     carbs: form.getByLabel('Carbs (g)'),
     fat: form.getByLabel('Fat (g)', {exact: true}),
     saturatedFat: form.getByLabel('of which saturated (g)'),
-    save: form.getByLabel('Save this item for later'),
-    pin: form.getByLabel('Pin this item'),
     submit: form.getByRole('button', {name: 'Log food'}),
     suggestions: form.getByRole('listitem'),
   };
@@ -120,53 +117,6 @@ test('FOOD-04 name and calories are required', async ({authedPage: page}) => {
   expect(calls).toEqual([]);
 });
 
-test('FOOD-06 saving for later creates the saved item first', async ({
-  authedPage: page,
-  db,
-  user,
-}) => {
-  const order: string[] = [];
-  page.on('request', (request) => {
-    const path = new URL(request.url()).pathname;
-    if (request.method() === 'POST' && path.startsWith('/api/')) order.push(path);
-  });
-
-  const form = fields(await openFood(page));
-  await expect(form.pin).toBeDisabled();
-  await form.save.check();
-  await expect(form.pin).toBeEnabled();
-  await form.pin.check();
-  await form.save.uncheck();
-  await expect(form.pin).not.toBeChecked();
-  await expect(form.pin).toBeDisabled();
-  await form.save.check();
-
-  await form.name.fill('Overnight oats');
-  await form.calories.fill('350');
-  await form.protein.fill('14');
-  const saved = nextApiRequest(page, '/api/saved-food');
-  const logged = nextApiRequest(page, '/api/food');
-  await form.submit.click();
-
-  expect((await saved).postDataJSON()).toEqual({
-    name: 'Overnight oats',
-    calories: 350,
-    protein: 14,
-    carbs: 0,
-    fat: 0,
-    saturatedFat: 0,
-    isPinned: false,
-  });
-  await logged;
-  expect(order).toEqual(['/api/saved-food', '/api/food']);
-  await expect(page.getByRole('dialog', {name: 'Log food'})).toBeHidden();
-  expect(await db.savedFoodItem.findFirst({where: {userId: user.id}})).toMatchObject({
-    name: 'Overnight oats',
-    calories: 350,
-    isPinned: false,
-  });
-});
-
 test.describe('Saved food suggestions', () => {
   test.beforeEach(async ({db, user}) => {
     await seedSavedFood(db, user.id, {
@@ -211,7 +161,7 @@ test.describe('Saved food suggestions', () => {
     await expect(form.suggestions).toHaveCount(8);
   });
 
-  test('FOOD-08 choosing a suggestion fills the form and upserts it', async ({
+  test('FOOD-08 choosing a suggestion fills the form; the saved food never changes', async ({
     authedPage: page,
     db,
     user,
@@ -226,101 +176,129 @@ test.describe('Saved food suggestions', () => {
     await expect(form.carbs).toHaveValue('50');
     await expect(form.fat).toHaveValue('5');
     await expect(form.saturatedFat).toHaveValue('1');
-    await expect(form.save).toBeChecked();
-    await expect(form.pin).toBeChecked();
 
+    // Logging is all this window does; foods are managed on the Foods page.
+    await expect(page.getByRole('dialog', {name: 'Log food'}).getByRole('checkbox')).toHaveCount(0);
+    await expect(page.getByRole('dialog', {name: 'Log food'}).getByRole('radio')).toHaveCount(0);
+
+    const saves = trackRequests(page, '/api/saved-food');
     await form.calories.fill('320');
-    const item = await db.savedFoodItem.findFirst({where: {userId: user.id, name: 'Porridge'}});
-    const saved = nextApiRequest(page, '/api/saved-food');
     await form.submit.click();
-    expect((await saved).postDataJSON()).toMatchObject({
-      id: item!.id,
+    await expect(page.getByRole('dialog', {name: 'Log food'})).toBeHidden();
+    expect(saves.filter((call) => !call.startsWith('GET'))).toEqual([]);
+    expect(await db.foodLog.findFirst({where: {userId: user.id}})).toMatchObject({
       name: 'Porridge',
       calories: 320,
-      isPinned: true,
+    });
+    expect(
+      await db.savedFoodItem.findFirst({where: {userId: user.id, name: 'Porridge'}}),
+    ).toMatchObject({calories: 300, isPinned: true});
+  });});
+
+test.describe('Per-100 g foods', () => {
+  const RICE = {
+    name: 'Rice',
+    calories: 130,
+    protein: 2.7,
+    carbs: 28,
+    fat: 0.3,
+    saturatedFat: 0.1,
+    per100g: true,
+  };
+  const DAAL = {
+    name: 'Daal (no oil)',
+    calories: 90,
+    protein: 5.5,
+    carbs: 13,
+    fat: 1.2,
+    saturatedFat: 0.2,
+    per100g: true,
+  };
+
+  test('FOOD-16 a typed weight is not part of the name; meals add up', async ({
+    authedPage: page,
+    db,
+    user,
+  }) => {
+    await seedSavedFood(db, user.id, RICE);
+    await seedSavedFood(db, user.id, DAAL);
+    await seedSavedFood(db, user.id, {name: 'Rice cakes', calories: 67});
+    const panel = await openFood(page);
+    const form = fields(panel);
+
+    await form.name.fill('rice');
+    await expect(form.suggestions).toHaveText([
+      /^Rice\s*130 kcal\s*Per 100 g/,
+      /^Rice cakes\s*67 kcal\s*Per serve/,
+    ]);
+    await form.name.fill('50 grams of rice');
+    await expect(form.suggestions).toHaveText([/^Rice\s*50 g · 65 kcal\s*Per 100 g/]);
+    await form.suggestions.first().click();
+
+    // The same form, filled in for that weight.
+    await expect(form.name).toHaveValue('50g Rice');
+    await expect(form.calories).toHaveValue('65');
+    await expect(form.carbs).toHaveValue('14');
+    await expect(form.suggestions).toHaveCount(0);
+
+    await form.name.fill('76g Rice');
+    await expect(form.calories).toHaveValue('98.8');
+    await form.name.fill('74g Rice');
+    await expect(form.calories).toHaveValue('96.2');
+
+    // A comma adds another food; Enter picks the only one that fits.
+    await form.name.fill('50g Rice, 150g daal');
+    await expect(form.calories).toHaveValue('');
+    await expect(form.suggestions).toHaveText([/^Daal \(no oil\)\s*150 g · 135 kcal/]);
+    await form.name.press('Enter');
+    await expect(form.name).toHaveValue('50g Rice, 150g Daal (no oil)');
+    await expect(form.calories).toHaveValue('200');
+
+    const logged = nextApiRequest(page, '/api/food');
+    await form.submit.click();
+    expect((await logged).postDataJSON()).toEqual({
+      name: '50g Rice, 150g Daal (no oil)',
+      calories: 200,
+      protein: 9.6,
+      carbs: 33.5,
+      fat: 2,
+      saturatedFat: 0.4,
+      healthAlert: null,
     });
     await expect(page.getByRole('dialog', {name: 'Log food'})).toBeHidden();
-    expect((await db.savedFoodItem.findUnique({where: {id: item!.id}}))?.calories).toBe(320);
   });
 
-  test('FOOD-09 a new item named like a saved one is not logged', async ({
+  test('FOOD-17 without a weight, 100 g is filled in ready to type over', async ({
     authedPage: page,
     db,
     user,
   }) => {
-    const foodCalls = trackRequests(page, '/api/food');
+    const calls = trackRequests(page, '/api/food');
+    await seedSavedFood(db, user.id, RICE);
     const form = fields(await openFood(page));
-    await form.name.fill('Apple');
-    await form.calories.fill('90');
-    await form.save.check();
+    await form.name.fill('rice');
+    await form.suggestions.first().click();
+    await expect(form.name).toHaveValue('100g Rice');
+    await expect(form.calories).toHaveValue('130');
+
+    await expect
+      .poll(() => page.evaluate(() => document.getSelection()?.toString()))
+      .toBe('100');
+    await page.keyboard.type('80');
+    await expect(form.name).toHaveValue('80g Rice');
+    await expect(form.calories).toHaveValue('104');
+
+    // An unknown food never logs with only the known one's numbers.
+    await form.name.fill('80g Rice, 100g paneer');
+    await expect(form.calories).toHaveValue('');
     await form.submit.click();
+    await expect(form.calories).toHaveJSProperty('validity.valueMissing', true);
+    expect(calls).toEqual([]);
 
-    await expect(panelAlert(page)).toHaveText('An item with this name already exists');
-    expect(foodCalls).toEqual([]);
-    expect(await db.foodLog.count({where: {userId: user.id}})).toBe(0);
-  });
-
-  test('FOOD-10 removing a saved item asks first', async ({authedPage: page, db, user}) => {
-    const deletes = trackRequests(page, '/api/saved-food');
-    const form = fields(await openFood(page));
-    await form.name.focus();
-
-    const dismissed = onNextDialog(page, 'dismiss');
-    await form.suggestions.getByRole('button', {name: 'Remove Pancakes'}).click();
-    expect(await dismissed).toBe(
-      'Delete saved food "Pancakes"? This cannot be undone. Existing food logs will not be affected.',
-    );
-    expect(deletes.filter((call) => call.startsWith('DELETE'))).toEqual([]);
-
-    void onNextDialog(page, 'accept');
-    const request = nextApiRequest(page, '/api/saved-food', 'DELETE');
-    await form.suggestions.getByRole('button', {name: 'Remove Pancakes'}).click();
-    const response = await (await request).response();
-    expect(await response?.json()).toEqual({success: true});
-
-    await expect(form.suggestions).toHaveText([/Porridge/]);
-    expect(await db.savedFoodItem.count({where: {userId: user.id, name: 'Pancakes'}})).toBe(0);
-  });
-
-  test('FOOD-14 update a saved item without logging it', async ({
-    authedPage: page,
-    db,
-    user,
-  }) => {
-    const form = fields(await openFood(page));
-    const update = page.getByRole('button', {name: 'Update item'});
-    // Only offered for a saved item picked from the suggestions.
-    await expect(update).toHaveCount(0);
-
-    await form.name.focus();
-    await form.suggestions.filter({hasText: 'Porridge'}).click();
-    await form.calories.fill('280');
-    await form.protein.fill('12');
-    await form.pin.uncheck();
-
-    const item = await db.savedFoodItem.findFirst({where: {userId: user.id, name: 'Porridge'}});
-    const request = nextApiRequest(page, '/api/saved-food');
-    await update.click();
-    expect((await request).postDataJSON()).toMatchObject({
-      id: item!.id,
-      name: 'Porridge',
-      calories: 280,
-      protein: 12,
-      isPinned: false,
-    });
-    await expect(page.getByRole('dialog', {name: 'Log food'}).getByRole('status')).toHaveText(
-      'Updated "Porridge".',
-    );
-    expect(await db.savedFoodItem.findUnique({where: {id: item!.id}})).toMatchObject({
-      calories: 280,
-      protein: 12,
-      isPinned: false,
-    });
-    expect(await db.foodLog.count({where: {userId: user.id}})).toBe(0);
-
-    // The dialog stays open, and the suggestions show the change.
-    await form.name.fill('porr');
-    await expect(form.suggestions).toHaveText([/^Porridge\s*280 kcal/]);
+    // Numbers typed by hand are kept when the name changes.
+    await form.calories.fill('400');
+    await form.name.fill('80g Rice, 100g paneer curry');
+    await expect(form.calories).toHaveValue('400');
   });
 });
 

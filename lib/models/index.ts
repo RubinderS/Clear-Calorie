@@ -87,6 +87,7 @@ foodLogSchema.index({userId: 1, loggedAt: 1});
 const savedFoodItemSchema = schema<T.SavedFoodItem>('saved_food_items', {
   userId: ref,
   ...nutrition,
+  per100g: {type: Boolean, default: false},
   isPinned: {type: Boolean, default: false},
 });
 savedFoodItemSchema.index({userId: 1, name: 1}, {unique: true});

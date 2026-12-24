@@ -24,6 +24,15 @@ test.describe('Saved food', () => {
     expect(items[0].isPinned).toBe(false);
   });
 
+  test('per100g is stored, and is off unless sent', async ({api}) => {
+    const rice = await api.post('/api/saved-food', {
+      data: {name: 'Rice', calories: 130, per100g: true},
+    });
+    expect(await rice.json()).toMatchObject({name: 'Rice', per100g: true});
+    const apple = await api.post('/api/saved-food', {data: {name: 'Apple', calories: 80}});
+    expect(await apple.json()).toMatchObject({name: 'Apple', per100g: false});
+  });
+
   test('POST with the item id updates it in place', async ({api, db, user}) => {
     const item = await seedSavedFood(db, user.id, {name: 'Oats', calories: 300});
     const response = await api.post('/api/saved-food', {
@@ -81,6 +90,7 @@ test.describe('Saved food', () => {
     ['empty name', {name: '', calories: 1}],
     ['negative calories', {name: 'x', calories: -1}],
     ['saturated fat above fat', {name: 'x', calories: 1, fat: 1, saturatedFat: 2}],
+    ['non-boolean per100g', {name: 'x', calories: 1, per100g: 'yes'}],
     ['non-boolean pin', {name: 'x', calories: 1, isPinned: 'yes'}],
   ] as const) {
     test(`validation: ${label} → 400`, async ({api}) => {

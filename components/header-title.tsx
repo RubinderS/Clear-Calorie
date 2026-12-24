@@ -17,7 +17,8 @@ export function HeaderTitle({items}: HeaderTitleProps) {
       <span className="truncate md:hidden">
         {current?.label ?? 'Clear Calorie'}
       </span>
-      <span className="hidden md:inline">Clear Calorie</span>
+      {/* Only read out on tablets, where the tabs need the room. */}
+      <span className="hidden md:inline md:max-lg:sr-only">Clear Calorie</span>
     </>
   );
 }

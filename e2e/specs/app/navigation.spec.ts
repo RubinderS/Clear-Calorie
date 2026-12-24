@@ -7,6 +7,7 @@ const ACTIVE = /(^|\s)bg-accent(\s|$)/;
 const PAGES = [
   {href: '/dashboard', label: 'Dashboard'},
   {href: '/logs', label: 'Logs'},
+  {href: '/foods', label: 'Foods'},
   {href: '/exercise-plan', label: 'Exercise Plan'},
   {href: '/profile', label: 'Profile'},
 ];
@@ -91,6 +92,7 @@ test.describe('Mobile @mobile', () => {
         '/logs',
         '/logs?tab=exercise',
         '/logs?tab=body',
+        '/foods',
         '/exercise-plan',
         '/profile',
       ]) {

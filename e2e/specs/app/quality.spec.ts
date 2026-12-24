@@ -5,6 +5,7 @@ import {
   seedExercise,
   seedExerciseGoal,
   seedFood,
+  seedSavedFood,
   seedWeight,
   type TestDb,
 } from '../../fixtures/db';
@@ -17,6 +18,7 @@ const APP_PAGES = [
   '/logs',
   '/logs?tab=exercise',
   '/logs?tab=body',
+  '/foods',
   '/exercise-plan',
   '/profile',
 ];
@@ -27,6 +29,7 @@ async function seedEverything({db, user}: {db: TestDb; user: {id: string}}) {
   await seedExerciseGoal(db, user.id, {name: 'Run', type: 'TIME', durationMin: 20});
   await seedExercise(db, user.id, {name: 'Squats', exerciseGoalId: goal.id, goalDate: todayIn()});
   await seedFood(db, user.id, {name: 'Toast', calories: 200, protein: 8});
+  await seedSavedFood(db, user.id, {name: 'Rice', per100g: true, isPinned: true});
   await seedWeight(db, user.id);
 }
 
@@ -107,6 +110,9 @@ test.describe('Q-02 accessibility (axe, WCAG 2.1 AA)', () => {
       expect(await seriousViolations(page, {include: 'dialog[open]'}), panel).toEqual([]);
       await page.keyboard.press('Escape');
     }
+    await page.goto('/foods');
+    await page.getByRole('button', {name: 'Add food'}).click();
+    expect(await seriousViolations(page, {include: 'dialog[open]'}), 'add food').toEqual([]);
     await page.goto('/exercise-plan');
     await page.getByRole('button', {name: 'Add exercise'}).click();
     expect(await seriousViolations(page, {include: 'dialog[open]'}), 'add goal').toEqual([]);

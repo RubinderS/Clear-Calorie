@@ -17,7 +17,7 @@ function foodForm(panel: Locator) {
     saturatedFat: panel.getByLabel('of which saturated (g)'),
     estimate: panel.getByRole('button', {name: 'Estimate nutrition with AI'}),
     submit: panel.getByRole('button', {name: 'Log food'}),
-    note: panel.getByText(/^AI estimate\. Check before logging\./),
+    note: panel.getByText(/^AI estimate\. Check the numbers\./),
     alert: panel.getByRole('alert'),
   };
 }
@@ -58,7 +58,7 @@ test('AIF-01 estimate fills the form for review', async ({authedPage: page}) => 
   await expect(f.fat).toHaveValue(String(FOOD_ESTIMATE.fat));
   await expect(f.saturatedFat).toHaveValue(String(FOOD_ESTIMATE.saturatedFat));
   await expect(f.note).toHaveText(
-    `AI estimate. Check before logging. ${FOOD_ESTIMATE.assumptions}`,
+    `AI estimate. Check the numbers. ${FOOD_ESTIMATE.assumptions}`,
   );
 
   const logged = nextApiRequest(page, '/api/food');
@@ -267,6 +267,25 @@ test('AIF-09 health notes on the profile page', async ({authedPage: page, db, us
   expect((await request).postDataJSON()).toMatchObject({healthNotes: null});
 });
 
+test('AIF-14 estimate per 100 g fills a food to save', async ({authedPage: page}) => {
+  await page.goto('/foods');
+  await page.getByRole('button', {name: 'Add food'}).click();
+  const panel = dialog(page, 'Add food');
+  const f = foodForm(panel);
+  const name = `Paneer ${marker()}`;
+  await f.name.fill(`40g ${name}`);
+  const request = nextApiRequest(page, '/api/food/estimate');
+  await f.estimate.click();
+  expect((await request).postDataJSON()).toEqual({description: `100g ${name}`});
+  await expect(f.calories).toHaveValue(String(FOOD_ESTIMATE.calories));
+  await expect(f.name).toHaveValue(`40g ${name}`);
+
+  // The numbers were for 100 g, so they don't carry over to one serve.
+  await panel.getByRole('radio', {name: 'Per serve'}).check();
+  await expect(f.calories).toHaveValue('');
+  await expect(f.note).toHaveCount(0);
+});
+
 test('AIF-10 rate limiting is reported', async ({authedPage: page}) => {
   await page.route('**/api/food/estimate', (route) =>
     route.fulfill({status: 429, json: {error: 'Too many AI requests. Please try again later.'}}),
@@ -291,4 +310,18 @@ test('AIF-13 picking a saved food clears the AI note', async ({authedPage: page,
   await panel.getByRole('listitem').filter({hasText: 'Porridge'}).click();
   await expect(f.calories).toHaveValue('300');
   await expect(f.note).toHaveCount(0);
+});
+
+test('NAV-05 every tab fits the header on a tablet', async ({authedPage: page}) => {
+  await page.setViewportSize({width: 768, height: 1024});
+  await page.goto('/foods');
+  await expect(page.locator('header nav').getByRole('link')).toHaveCount(7);
+  const {overflow, wrapped} = await page.evaluate(() => ({
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    wrapped: [...document.querySelectorAll('header nav a')].filter(
+      (link) => link.getBoundingClientRect().height > 40,
+    ).length,
+  }));
+  expect(overflow).toBeLessThanOrEqual(0);
+  expect(wrapped).toBe(0);
 });

@@ -65,6 +65,9 @@ export type SavedFoodItem = {
   carbs: number;
   fat: number;
   saturatedFat: number;
+  // Whether the nutrition is per 100 g, logged by weight, rather than per serve.
+  // Null on items saved before this existed: per serve.
+  per100g: boolean | null;
   isPinned: boolean;
   createdAt: Date;
   updatedAt: Date;
