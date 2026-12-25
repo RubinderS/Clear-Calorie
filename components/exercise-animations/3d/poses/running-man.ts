@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import {lerp, type AnimationFrame} from '@/lib/exercise-animation';
-import {ANKLES} from '../moves/on-the-spot';
+import {ANKLES, onToes} from '../moves/on-the-spot';
 import {FOOT, X, bodyFrame, legTo, levelHead, pitchedFoot, skeleton, swungArm, v, type Side} from '../rig';
-import {SIZES} from '../rabbit-3d';
 import type {Skeleton} from '../skeleton';
 
 /**
@@ -23,16 +22,6 @@ const ARM = {swing: 45, bend: 85};
 type Key = {x: number; y: number; pitch: number};
 
 const rad = THREE.MathUtils.degToRad;
-const {radius, scale} = SIZES.foot;
-
-/** How high the ankle sits with the foot tipped `pitch` toes-down, so its lowest point just touches the floor. */
-export function onToes(pitch: number): number {
-  const p = rad(pitch);
-  const lowest = Math.hypot(radius * scale[2] * Math.sin(p), radius * scale[1] * Math.cos(p));
-  // The foot's middle sits ahead of and below the ankle, as in `pitchedFoot`.
-  const middle = FOOT.forward * Math.sin(p) + (FOOT.ankle - FOOT.height) * Math.cos(p);
-  return middle + lowest + (FOOT.height - radius * scale[1]);
-}
 
 /** Where the foot lands, just ahead of the hip, and where it pushes off, just behind on its toes. */
 export const LAND: Key = {x: 0.08, y: FOOT.ankle, pitch: 0};

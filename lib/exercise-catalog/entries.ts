@@ -47,6 +47,7 @@ import reverseDumbbellCurl from './reverse-dumbbell-curl.json';
 import romanianDeadlift from './romanian-deadlift.json';
 import runningMan from './running-man.json';
 import shadowBoxing from './shadow-boxing.json';
+import skippingRope from './skipping-rope.json';
 import slidingLegCurl from './sliding-leg-curl.json';
 import standingHamstringCurl from './standing-hamstring-curl.json';
 import wallSit from './wall-sit.json';
@@ -362,6 +363,12 @@ export const CATALOG_SOURCES: CatalogSource[] = [
     type: 'TIME',
     aliases: ['butt kick', 'butt kickers', 'heel flicks', 'heel kicks', 'glute kicks'],
     areas: {primary: ['cardio'], secondary: ['hamstrings', 'calves']},
+  },
+  {
+    config: skippingRope,
+    type: 'TIME',
+    aliases: ['skipping', 'skip rope', 'rope skipping', 'jump rope', 'jumping rope', 'rope jumping', 'jump roping'],
+    areas: {primary: ['cardio', 'calves'], secondary: ['shoulders', 'forearms', 'core']},
   },
   {
     config: runningMan,

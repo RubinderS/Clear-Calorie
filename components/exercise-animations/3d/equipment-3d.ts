@@ -214,6 +214,14 @@ export function wall(kit: Kit, {centre, height, width, thickness}: {centre: THRE
   return {object: slab};
 }
 
+/** Lays a cylinder built one unit long between two points. */
+function stretch(mesh: THREE.Mesh, from: THREE.Vector3, to: THREE.Vector3) {
+  const direction = to.clone().sub(from);
+  mesh.position.copy(from).addScaledVector(direction, 0.5);
+  mesh.scale.set(1, Math.max(1e-4, direction.length()), 1);
+  mesh.quaternion.setFromUnitVectors(Y, direction.normalize());
+}
+
 /** A stretch of resistance band between two points. */
 export function band(kit: Kit) {
   const mesh = cylinder(kit, 0.018, 1, COLOURS.band, 0.004);
@@ -221,10 +229,23 @@ export function band(kit: Kit) {
   return {
     object: mesh,
     update(from: THREE.Vector3, to: THREE.Vector3) {
-      const direction = to.clone().sub(from);
-      mesh.position.copy(from).addScaledVector(direction, 0.5);
-      mesh.quaternion.setFromUnitVectors(Y, direction.clone().normalize());
-      mesh.scale.set(1, Math.max(1e-4, direction.length()), 1);
+      stretch(mesh, from, to);
+    },
+  };
+}
+
+/** A skipping rope: a handle for each hand and a rope of `segments` straight pieces, short enough to look curved. */
+export function jumpRope(kit: Kit, {segments = 40} = {}) {
+  const group = new THREE.Group();
+  const handles = [0, 1].map(() => cylinder(kit, 0.035, 1, COLOURS.frame, 0.005));
+  const pieces = Array.from({length: segments}, () => cylinder(kit, 0.022, 1, COLOURS.band, 0.004));
+  group.add(...handles, ...pieces);
+  return {
+    object: group,
+    /** `ends` are each handle's; `points` run along the rope, one more than its `segments`. */
+    update(ends: {inner: THREE.Vector3; outer: THREE.Vector3}[], points: THREE.Vector3[]) {
+      handles.forEach((handle, i) => stretch(handle, ends[i].inner, ends[i].outer));
+      pieces.forEach((piece, i) => stretch(piece, points[i], points[i + 1]));
     },
   };
 }

@@ -53,6 +53,7 @@ import * as lowJack from '@/components/exercise-animations/3d/poses/low-jack';
 import * as lyingExtension from '@/components/exercise-animations/3d/poses/lying-dumbbell-triceps-extension';
 import * as climber from '@/components/exercise-animations/3d/poses/mountain-climber';
 import * as meditation from '@/components/exercise-animations/3d/poses/meditation';
+import * as skippingRope from '@/components/exercise-animations/3d/poses/skipping-rope';
 import * as runningMan from '@/components/exercise-animations/3d/poses/running-man';
 import * as boxing from '@/components/exercise-animations/3d/poses/shadow-boxing';
 import * as wallSit from '@/components/exercise-animations/3d/poses/wall-sit';
@@ -372,6 +373,12 @@ const EXPECT: Record<string, Expect> = {
   'high-knees': {elbow: elbowBehind, planted: bodyStill},
   'butt-kicks': {elbow: elbowBehind, planted: bodyStill},
   'running-man': {elbow: elbowBehind},
+  'skipping-rope': {
+    // Elbows tucked back by the ribs.
+    elbow: () => backAndDown,
+    // Palms up, the handles out to the sides.
+    grip: palmToward(() => Y.clone().negate()),
+  },
   'standing-hamstring-curl': {elbow: elbowBehind},
   'plank-jack': {
     elbow: () => X.clone().negate(),
@@ -493,21 +500,27 @@ function rabbitBalls(s: Skeleton): Ball[] {
 function distanceTo(mesh: THREE.Mesh, p: THREE.Vector3): number {
   const local = p.clone().applyMatrix4(mesh.matrixWorld.clone().invert());
   const scale = new THREE.Vector3().setFromMatrixScale(mesh.matrixWorld);
-  const shrink = Math.min(scale.x, scale.y, scale.z);
   const g = mesh.geometry;
+  if (g instanceof THREE.SphereGeometry) return (local.length() - g.parameters.radius) * Math.min(scale.x, scale.y, scale.z);
+  // Back to scene units along the mesh's own axes, so a stretched piece measures true.
+  local.multiply(scale);
   if (g instanceof THREE.CylinderGeometry) {
-    const {radiusTop: r, height} = g.parameters;
+    const r = g.parameters.radiusTop * scale.x;
+    const height = g.parameters.height * scale.y;
     const dx = Math.hypot(local.x, local.z) - r;
     const dy = Math.abs(local.y) - height / 2;
-    return (Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0)) * shrink;
+    return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0);
   }
   if (g instanceof THREE.BoxGeometry) {
     const {width, height, depth} = g.parameters;
-    const q = new THREE.Vector3(Math.abs(local.x) - width / 2, Math.abs(local.y) - height / 2, Math.abs(local.z) - depth / 2);
+    const q = new THREE.Vector3(
+      Math.abs(local.x) - (width * scale.x) / 2,
+      Math.abs(local.y) - (height * scale.y) / 2,
+      Math.abs(local.z) - (depth * scale.z) / 2,
+    );
     const outside = new THREE.Vector3(Math.max(q.x, 0), Math.max(q.y, 0), Math.max(q.z, 0)).length();
-    return (outside + Math.min(Math.max(q.x, q.y, q.z), 0)) * shrink;
+    return outside + Math.min(Math.max(q.x, q.y, q.z), 0);
   }
-  if (g instanceof THREE.SphereGeometry) return (local.length() - g.parameters.radius) * shrink;
   throw new Error(`No distance for ${g.type}`);
 }
 
@@ -535,8 +548,9 @@ function assertClear(id: string, allow = 0.005) {
         // A band runs out of the fist along the forearm holding it, so that forearm may touch it.
         if (mesh.name === 'band' && ball.part.endsWith('forearm')) continue;
         const gap = distanceTo(mesh, ball.at) - ball.r;
+        if (gap > -allow) continue;
         const where = `${mesh.geometry.type} at ${mesh.getWorldPosition(new THREE.Vector3()).toArray().map((n) => n.toFixed(2))}`;
-        assert.ok(gap > -allow, `${id}: ${ball.part} ${(-gap).toFixed(3)} into the equipment (${where}) at ${frame.progress.toFixed(2)}`);
+        assert.fail(`${id}: ${ball.part} ${(-gap).toFixed(3)} into the equipment (${where}) at ${frame.progress.toFixed(2)}`);
       }
       if (spec.floor !== false) {
         assert.ok(ball.at.y - ball.r > -allow, `${id}: ${ball.part} ${(ball.r - ball.at.y).toFixed(3)} into the floor at ${frame.progress.toFixed(2)}`);
@@ -1693,9 +1707,88 @@ test('butt kicks: the heel comes up behind to the glutes while the thigh stays p
   }
 });
 
+test('skipping rope: small two-footed hops on the balls of the feet; the hands stay by the hips', () => {
+  let highest = 0;
+  for (const t of steps) {
+    const s = skippingRope.skippingRopePose(t);
+    assertMirrored(s, `at ${t}`);
+    const hop = skippingRope.hopAt(t);
+    highest = Math.max(highest, hop);
+    for (const side of SIDES) {
+      const {hip, knee, ankle} = s.legs[side];
+      // Off the floor by the hop, and never flat-footed: the heels stay up on landing.
+      assert.ok(close(ankle.y, onTheSpot.onToes(skippingRope.TIPPED.down) + hop, 1e-9), `${side} foot height at ${t}`);
+      assert.ok(s.feet[side].forward.y < -0.2, `${side} heel down at ${t}`);
+      const bend = 180 - jointAngle(hip, knee, ankle);
+      assert.ok(bend > 15 && bend < 60, `${side} knee bent ${bend.toFixed(1)}° at ${t}`);
+      // By the hips, turned from the wrists rather than the arms.
+      const hand = s.arms[side].wrist.clone().sub(s.hip);
+      assert.ok(hand.y > 0.1 && hand.y < 0.4, `${side} hand ${hand.y.toFixed(2)} above the hips at ${t}`);
+      assert.ok(Math.abs(hand.z) < 0.7, `${side} hand drifts out at ${t}`);
+      const still = skippingRope.skippingRopePose(0);
+      const moved = hand.distanceTo(still.arms[side].wrist.clone().sub(still.hip));
+      assert.ok(moved <= 2 * skippingRope.WRIST_CIRCLE + 1e-9, `${side} arm swings ${moved.toFixed(2)} at ${t}`);
+    }
+  }
+  assert.ok(highest > 0.1 && highest < 0.25, `hops ${highest.toFixed(2)}`);
+});
+
+test('skipping rope: the rope turns once a hop, never stretching, under the feet in the air and over the ears', () => {
+  const {radius, scale} = SIZES.foot;
+  const ROPE = 0.022;
+  let under = 0;
+  let over = 0;
+  // Finer than a frame, so the rope can't jump past anything.
+  for (let i = 0; i < 240; i++) {
+    const t = i / 240;
+    const s = skippingRope.skippingRopePose(t);
+    const rope = skippingRope.ropeAt(s, t);
+    const length = rope.slice(1).reduce((sum, p, j) => sum + p.distanceTo(rope[j]), 0);
+    assert.ok(close(length, skippingRope.ROPE_LENGTH, 1e-3), `rope ${length.toFixed(3)} long at ${t.toFixed(3)}`);
+    for (const side of SIDES) assert.ok(rope[side === 'left' ? 0 : rope.length - 1].distanceTo(skippingRope.handleOf(s, side).outer) < 1e-9, 'tied to the handles');
+    const body = rabbitBalls(s);
+    const strand = rope.slice(1).flatMap((p, j) => [rope[j].clone().lerp(p, 0.5), p]);
+    for (const p of strand) {
+      assert.ok(p.y > ROPE, `rope in the floor at ${t.toFixed(3)}`);
+      for (const ball of body) {
+        const gap = p.distanceTo(ball.at) - ball.r - ROPE;
+        assert.ok(gap > 0.02, `rope ${gap.toFixed(3)} from the ${ball.part} at ${t.toFixed(3)}`);
+      }
+      for (const side of SIDES) {
+        // In the foot's own frame, against its oval grown by the rope.
+        const {at: foot, forward, up: top} = s.feet[side];
+        const rel = p.clone().sub(foot);
+        const oval = [
+          rel.dot(new THREE.Vector3().crossVectors(top, forward)) / (radius * scale[0] + ROPE),
+          rel.dot(top) / (radius * scale[1] + ROPE),
+          rel.dot(forward) / (radius * scale[2] + ROPE),
+        ];
+        assert.ok(Math.hypot(...oval) > 1, `rope through the ${side} foot at ${t.toFixed(3)}`);
+      }
+    }
+    // The middle of the rope as it goes under the feet and over the head.
+    const middle = rope[(rope.length - 1) / 2];
+    if (Math.abs(middle.x - s.feet.left.at.x) < 0.2) {
+      if (middle.y < 1) {
+        under++;
+        assert.ok(skippingRope.hopAt(t) > 0.1, `rope under grounded feet at ${t.toFixed(3)}`);
+      } else {
+        over++;
+        assert.ok(skippingRope.hopAt(t) === 0 && middle.y > s.head.y + 0.8, `rope low over the head at ${t.toFixed(3)}`);
+      }
+    }
+  }
+  assert.ok(under > 0 && over > 0, 'the rope goes all the way round');
+  // Down in front and up behind: turning forwards.
+  assert.ok(skippingRope.ropeDirection(0).x > 0.9 && skippingRope.ropeDirection(0.5).x < -0.9);
+  // The end of the rep runs straight on into the start.
+  const [first, last] = [0, 1].map((t) => skippingRope.ropeAt(skippingRope.skippingRopePose(t), t));
+  first.forEach((p, i) => assert.ok(p.distanceTo(last[i]) < 1e-6, 'the loop joins up'));
+});
+
 test('running man: hopping from foot to foot on the spot; each knee drives up as the other foot is down; the arms swing opposite', () => {
   const onFloor = (s: Skeleton, side: Side) =>
-    close(s.legs[side].ankle.y, runningMan.onToes(THREE.MathUtils.radToDeg(Math.asin(s.feet[side].up.x))), 1e-9);
+    close(s.legs[side].ankle.y, onTheSpot.onToes(THREE.MathUtils.radToDeg(Math.asin(s.feet[side].up.x))), 1e-9);
   for (const [t, up, down] of PEAKS) {
     const s = runningMan.runningManPose(t);
     assert.ok(s.legs[up].knee.y > s.legs[up].hip.y + 0.12 && s.legs[up].knee.x > s.legs[up].hip.x + 0.45, `${up} knee driven up to the stomach`);

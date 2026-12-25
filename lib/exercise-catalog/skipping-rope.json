@@ -1,0 +1,25 @@
+{
+  "id": "skipping-rope",
+  "name": "Skipping rope",
+  "view": "side",
+  "equipment": ["skipping rope"],
+  "phases": [
+    {"name": "hop", "durationMs": 150, "from": 0, "to": 0.25, "cue": "Hop just off the floor, feet together"},
+    {"name": "under", "durationMs": 150, "from": 0.25, "to": 0.5, "cue": "Let the rope pass under your feet"},
+    {"name": "land", "durationMs": 150, "from": 0.5, "to": 0.75, "cue": "Land softly on the balls of your feet"},
+    {"name": "over", "durationMs": 150, "from": 0.75, "to": 1, "cue": "Turn the rope over your head from your wrists"}
+  ],
+  "formTips": [
+    "Size the rope first: stand on the middle and the handles should reach about your armpits",
+    "Keep your elbows in by your ribs and your hands beside your hips",
+    "Turn the rope with small circles of your wrists, not your arms",
+    "Hop only high enough to clear the rope, with your knees a little bent",
+    "Stand tall and look straight ahead"
+  ],
+  "commonMistakes": [
+    "Jumping too high or tucking the knees up",
+    "Swinging the whole arms, or letting the hands drift out wide",
+    "Landing heavily on your heels or with locked knees",
+    "Looking down at your feet"
+  ]
+}

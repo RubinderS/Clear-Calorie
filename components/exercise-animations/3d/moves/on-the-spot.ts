@@ -16,6 +16,7 @@ import {
   type Body,
   type Side,
 } from '../rig';
+import {SIZES} from '../rabbit-3d';
 import type {Contact3D, Leg3D, Skeleton} from '../skeleton';
 
 /**
@@ -30,6 +31,17 @@ export const ANKLES = {
   left: v(0, FOOT.ankle, HIP_HALF),
   right: v(0, FOOT.ankle, -HIP_HALF),
 } satisfies Record<Side, THREE.Vector3>;
+
+/** How high the ankle sits with the foot tipped `pitch` toes-down, so its lowest point just touches the floor. */
+export function onToes(pitch: number): number {
+  const {radius, scale} = SIZES.foot;
+  const p = THREE.MathUtils.degToRad(pitch);
+  const lowest = Math.hypot(radius * scale[2] * Math.sin(p), radius * scale[1] * Math.cos(p));
+  // The foot's middle sits ahead of and below the ankle, as in `pitchedFoot`.
+  const middle = FOOT.forward * Math.sin(p) + (FOOT.ankle - FOOT.height) * Math.cos(p);
+  return middle + lowest + (FOOT.height - radius * scale[1]);
+}
+
 /** The hips over the ankles, the knees soft. */
 export const HIP_Y = 1.34;
 

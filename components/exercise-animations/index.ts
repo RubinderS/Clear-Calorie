@@ -62,6 +62,7 @@ export const EXERCISE_ANIMATIONS: Record<
   'romanian-deadlift': () => scene3D('romanian-deadlift'),
   'running-man': () => scene3D('running-man'),
   'shadow-boxing': () => scene3D('shadow-boxing'),
+  'skipping-rope': () => scene3D('skipping-rope'),
   'sliding-leg-curl': () => scene3D('sliding-leg-curl'),
   'standing-hamstring-curl': () => scene3D('standing-hamstring-curl'),
   'wall-sit': () => scene3D('wall-sit'),

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type {ExerciseScene} from '@/lib/exercise-animation';
-import {band, barbell, declineBench, dumbbell, flatBench, inclineBench, post, pullUpBar, slider, wall} from './equipment-3d';
+import {band, barbell, declineBench, dumbbell, flatBench, inclineBench, jumpRope, post, pullUpBar, slider, wall} from './equipment-3d';
 import {FLAT_BENCH} from './moves/bench';
 import * as hanging from './moves/hanging';
 import * as facePull from './poses/band-face-pull';
@@ -51,10 +51,11 @@ import * as pushUp from './poses/push-up';
 import * as rdl from './poses/romanian-deadlift';
 import * as runningMan from './poses/running-man';
 import * as shadowBoxing from './poses/shadow-boxing';
+import * as skippingRope from './poses/skipping-rope';
 import * as legCurl from './poses/sliding-leg-curl';
 import * as hamstringCurl from './poses/standing-hamstring-curl';
 import * as wallSit from './poses/wall-sit';
-import {X, Y, Z, type Body} from './rig';
+import {SIDES, X, Y, Z, type Body} from './rig';
 import {scene3D, type Spec3D} from './scene-3d';
 
 /**
@@ -423,6 +424,19 @@ export const SPECS: Record<string, Spec3D> = {
   'shadow-boxing': {
     pose: shadowBoxing.pose,
     camera: {aspect: 400 / 380},
+  },
+  'skipping-rope': {
+    pose: skippingRope.pose,
+    equipment: (kit, parent) => {
+      const rope = jumpRope(kit);
+      parent.add(rope.object);
+      return (frame, skeleton) =>
+        rope.update(
+          SIDES.map((side) => skippingRope.handleOf(skeleton, side)),
+          skippingRope.ropeAt(skeleton, skippingRope.paceAt(frame)),
+        );
+    },
+    camera: {aspect: 400 / 400},
   },
   'sliding-leg-curl': {
     pose: legCurl.pose,
