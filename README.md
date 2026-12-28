@@ -27,8 +27,9 @@ and get an AI-written review of your week, all on your own server.
   protein, exercise and weight.
 - **🍽️ Food logging.** Calories and macros per entry, a Foods page
   for the ones you eat often (per 100 g, so "76g rice" is calculated exactly,
-  or per serve), and optional **AI estimates**: type "2 eggs on toast with butter"
-  and the AI fills in the numbers for you to review.
+  or per serve, so "2 bread" is twice your "1 bread"), and optional
+  **AI estimates**: type "2 eggs on toast with butter" and the AI fills in the
+  numbers for you to review.
 - **🏋️ Exercise plan and workouts.** Plan exercises per weekday, run guided
   sets with a tempo, voice or tone cues and music, and compare against last
   week's sets. Training on your own? A quick timer and the same music are a

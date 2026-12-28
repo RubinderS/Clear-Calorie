@@ -324,7 +324,7 @@ function SavedFoodForm({
         <p className="text-xs text-muted-foreground">
           {per100g
             ? 'Copy the per 100 g values from the label. When you log it, type the grams.'
-            : 'The values for one serve, e.g. a shake or a pack. Logged as they are.'}
+            : 'The values for one serve, e.g. a shake or 1 bread. When you log it, type how many, like "2 bread".'}
         </p>
       </div>
       <NutritionFields values={values} onChange={setValues} error={fatError} />

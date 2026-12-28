@@ -1,9 +1,17 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {describeAmounts, matchFoodName, nutritionOf, parseFoodText, splitMeal} from './food-amount';
+import {
+  describeAmounts,
+  matchFoodName,
+  matchServe,
+  nutritionOf,
+  parseCount,
+  parseFoodText,
+  splitMeal,
+} from './food-amount';
 
-const rice = {name: 'Rice', calories: 130, protein: 2.7, carbs: 28, fat: 0.3, saturatedFat: 0.1};
-const daal = {name: 'Daal', calories: 90, protein: 5.5, carbs: 13, fat: 1.2, saturatedFat: 0.2};
+const rice = {name: 'Rice', per100g: true, calories: 130, protein: 2.7, carbs: 28, fat: 0.3, saturatedFat: 0.1};
+const daal = {name: 'Daal', per100g: true, calories: 90, protein: 5.5, carbs: 13, fat: 1.2, saturatedFat: 0.2};
 
 test('the weight is split from the food name', () => {
   for (const text of [
@@ -64,7 +72,7 @@ test('a typed meal is read back as amounts of saved foods', () => {
   const foods = [rice, daal, plain];
   const read = (text: string) => {
     const {amounts, ...others} = splitMeal(text, foods);
-    return {foods: amounts.map(({food, grams}) => [food.name, grams]), ...others};
+    return {foods: amounts.map((item) => [item.food.name, 'grams' in item && item.grams]), ...others};
   };
   assert.deepEqual(read('50g Rice, 150 grams of daal'), {
     foods: [['Rice', 50], ['Daal', 150]], rest: '', open: false,
@@ -78,4 +86,64 @@ test('a typed meal is read back as amounts of saved foods', () => {
     assert.deepEqual(read(text), {foods: [], rest: text, open: false}, text);
   }
   assert.deepEqual(read(''), {foods: [], rest: '', open: false});
+});
+
+const serve = (name: string, calories: number) => ({
+  name, per100g: false, calories, protein: 4, carbs: 15, fat: 1, saturatedFat: 0.2,
+});
+
+test('a count is split from the food name, but a weight is not a count', () => {
+  for (const text of ['2 bread', '2x bread', '2 x bread', '2 × bread', 'two bread', ' Two  bread ']) {
+    assert.deepEqual(parseCount(text), {name: 'bread', count: 2}, text);
+  }
+  assert.deepEqual(parseCount('half avocado'), {name: 'avocado', count: 0.5});
+  for (const text of ['bread', '2', '50g bread', '50 g bread', '7up', '2% milk', '0 bread', 'tender beef']) {
+    assert.deepEqual(parseCount(text), {name: text, count: null}, text);
+  }
+});
+
+test('plurals match their singular', () => {
+  for (const [one, many] of [
+    ['egg', 'eggs'], ['slice', 'slices'], ['berry', 'berries'], ['cookie', 'cookies'],
+    ['pie', 'pies'], ['sandwich', 'sandwiches'], ['potato', 'potatoes'],
+  ]) {
+    assert.equal(matchFoodName(many, one), 'exact', many);
+    assert.equal(matchFoodName(one, many), 'exact', one);
+  }
+});
+
+test('serves are counted against the amount in the saved name', () => {
+  const read = (typed: string, name: string) => {
+    const found = matchServe(typed, name);
+    return found && [found.match, found.serves, found.text];
+  };
+  assert.deepEqual(read('2 bread', '1 bread'), ['exact', 2, '2 bread']);
+  assert.deepEqual(read('two breads', 'Bread'), ['exact', 2, '2 Bread']);
+  assert.deepEqual(read('2 brea', '1 bread'), ['partial', 2, '2 bread']);
+  assert.deepEqual(read('3 eggs', '2 eggs'), ['exact', 1.5, '3 eggs']);
+  assert.deepEqual(read('2 eggs', '2 eggs'), ['exact', 1, '2 eggs']);
+  assert.deepEqual(read('500 ml milk', '250 ml milk'), ['exact', 2, '500 ml milk']);
+  assert.deepEqual(read('2 7 grain bread', '7 grain bread'), ['exact', 2, '2 × 7 grain bread']);
+  assert.deepEqual(read('bread', '1 bread'), ['partial', 1, '1 bread']);
+  // Never a guess at what the number counts.
+  assert.equal(read('2 milk', '250 ml milk'), null);
+  assert.equal(read('2 eg', '12 eggs'), null);
+  assert.deepEqual(read('7 grain', '7 grain bread'), ['partial', 1, '7 grain bread']);
+  assert.equal(read('250 ml milk', 'Milk'), null);
+  assert.equal(read('50g bread', '1 bread'), null);
+});
+
+test('a typed meal can mix weights and serves', () => {
+  const foods = [rice, serve('1 bread', 80), serve('Protein shake', 160), serve('7 grain bread', 100)];
+  const read = (text: string) => {
+    const {amounts, rest} = splitMeal(text, foods);
+    return [describeAmounts(amounts), nutritionOf(amounts).calories, rest];
+  };
+  assert.deepEqual(read('2 bread'), ['2 bread', 160, '']);
+  assert.deepEqual(read('3 breads'), ['3 bread', 240, '']);
+  assert.deepEqual(read('1 bread'), ['1 bread', 80, '']);
+  assert.deepEqual(read('50g Rice, two bread, protein shake'), ['50g Rice, 2 bread, Protein shake', 385, '']);
+  assert.deepEqual(read('2 × 7 grain bread'), ['2 × 7 grain bread', 200, '']);
+  assert.deepEqual(read('2 bread, 3 foo'), ['2 bread', 160, '3 foo']);
+  for (const text of ['50g bread', '2 Rice', '0 bread']) assert.deepEqual(read(text), ['', 0, text]);
 });

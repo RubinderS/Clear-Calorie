@@ -302,6 +302,36 @@ test.describe('Per-100 g foods', () => {
   });
 });
 
+test('FOOD-18 a typed count scales a per-serve food, also in a weighed meal', async ({
+  authedPage: page,
+  db,
+  user,
+}) => {
+  await seedSavedFood(db, user.id, {name: '1 bread', calories: 80, protein: 4});
+  await seedSavedFood(db, user.id, {name: 'Rice', calories: 130, per100g: true});
+  const form = fields(await openFood(page));
+
+  await form.name.fill('two bread');
+  await expect(form.suggestions).toHaveText([/^1 bread\s*2 bread · 160 kcal\s*Per serve/]);
+  await form.name.press('Enter');
+  await expect(form.name).toHaveValue('2 bread');
+  await expect(form.calories).toHaveValue('160');
+  await expect(form.protein).toHaveValue('8');
+
+  await form.name.fill('3 bread');
+  await expect(form.calories).toHaveValue('240');
+  await form.name.fill('3 bread, 50g rice');
+  await expect(form.calories).toHaveValue('305');
+
+  const logged = nextApiRequest(page, '/api/food');
+  await form.submit.click();
+  expect((await logged).postDataJSON()).toMatchObject({
+    name: '3 bread, 50g Rice',
+    calories: 305,
+    protein: 12,
+  });
+});
+
 test('FOOD-11 submit button shows progress', async ({authedPage: page}) => {
   let release!: () => void;
   const held = new Promise<void>((resolve) => (release = resolve));

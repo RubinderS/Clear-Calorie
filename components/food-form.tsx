@@ -24,27 +24,27 @@ import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
 import {
   describeAmounts,
   matchFoodName,
+  matchServe,
   nutritionOf,
+  parseCount,
   parseFoodText,
   splitMeal,
+  type FoodAmount,
 } from '@/lib/food-amount';
 
-/** A per-100 g food and how much of it is in this entry. */
-type PickedAmount = {food: SavedFood; grams: number};
+/** A saved food and how much of it is in this entry. */
+type PickedAmount = FoodAmount<SavedFood>;
 
 const MAX_SUGGESTIONS = 8;
 
-/** Saved foods that fit the typed text, best first; only per-100 g ones in a meal. */
+/** Saved foods that fit the typed text, best first. */
 function suggestFoods(savedFoods: SavedFood[], query: string, inMeal: boolean) {
-  const text = query.trim().toLowerCase();
   // "25g rice" looks for "rice": the weight isn't part of the food's name.
   const {name: foodName, grams} = parseFoodText(query);
 
   function matches(item: SavedFood) {
     if (!item.per100g) {
-      // A serve has no weight, so it can't be part of a weighed meal.
-      if (inMeal) return false;
-      return text ? item.name.toLowerCase().includes(text) : item.isPinned;
+      return query.trim() ? matchServe(query, item.name) !== null : inMeal || item.isPinned;
     }
     if (!foodName) return inMeal || item.isPinned || grams !== null;
     const match = matchFoodName(foodName, item.name);
@@ -54,7 +54,9 @@ function suggestFoods(savedFoods: SavedFood[], query: string, inMeal: boolean) {
       : match !== null;
   }
   const isExact = (item: SavedFood) =>
-    Boolean(item.per100g) && matchFoodName(foodName, item.name) === 'exact';
+    (item.per100g
+      ? matchFoodName(foodName, item.name)
+      : matchServe(query, item.name)?.match) === 'exact';
 
   return savedFoods
     .filter(matches)
@@ -66,11 +68,24 @@ function suggestFoods(savedFoods: SavedFood[], query: string, inMeal: boolean) {
     .slice(0, MAX_SUGGESTIONS);
 }
 
-/** What picking the item logs, or its calories as saved without a weight. */
-function describeSuggestion(item: SavedFood, grams: number | null) {
-  return item.per100g && grams !== null
-    ? `${grams} g · ${nutritionOf([{food: item, grams}]).calories} kcal`
-    : `${item.calories} kcal`;
+/** The typed number of serves of a per-serve food, or one if none was typed. */
+function toServes(food: SavedFood, query: string): PickedAmount {
+  const {serves, text} = matchServe(query, food.name) ?? {serves: 1, text: food.name};
+  return {food, serves, text};
+}
+
+/** What picking the item logs, or its calories as saved without an amount. */
+function describeSuggestion(item: SavedFood, query: string) {
+  const {grams} = parseFoodText(query);
+  if (item.per100g) {
+    return grams !== null
+      ? `${grams} g · ${nutritionOf([{food: item, grams}]).calories} kcal`
+      : `${item.calories} kcal`;
+  }
+  const amount = toServes(item, query);
+  const text = describeAmounts([amount]);
+  const {calories} = nutritionOf([amount]);
+  return text === item.name ? `${item.calories} kcal` : `${text} · ${calories} kcal`;
 }
 
 type FoodFormProps = {
@@ -92,8 +107,8 @@ export function FoodForm({
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [values, setValues] = useState(EMPTY_VALUES);
-  // The numbers follow the weights in the name ("76g Rice"), until typed over.
-  const [weighed, setWeighed] = useState(false);
+  // The numbers follow the amounts in the name ("76g Rice, 2 Bread"), until typed over.
+  const [measured, setMeasured] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [healthAlert, setHealthAlert] = useState<HealthAlert | null>(null);
   const ai = useFoodEstimate();
@@ -112,24 +127,20 @@ export function FoodForm({
       });
   }, []);
 
-  const weighedFoods = useMemo(
-    () => savedFoods.filter((item) => item.per100g),
-    [savedFoods],
-  );
-  const meal = splitMeal(name, weighedFoods);
-  const isWeighedMeal = weighed && meal.amounts.length > 0 && !meal.rest;
+  const meal = useMemo(() => splitMeal(name, savedFoods), [name, savedFoods]);
+  const isMeasuredMeal = measured && meal.amounts.length > 0 && !meal.rest;
   const {before, query} = splitForSearch();
   const typed = parseFoodText(query);
-  // Nothing to suggest once every weight has its food.
+  // Nothing to suggest once every amount has its food.
   const suggestions =
-    isWeighedMeal && !meal.open ? [] : suggestFoods(savedFoods, query, before.length > 0);
+    isMeasuredMeal && !meal.open ? [] : suggestFoods(savedFoods, query, before.length > 0);
 
   /** The foods already in the entry, and the text to suggest foods for. */
   function splitForSearch(): {before: PickedAmount[]; query: string} {
     if (meal.rest || meal.open) return {before: meal.amounts, query: meal.rest};
     // Typed out in full but not picked yet, so still suggest the last food.
     const last = meal.amounts.at(-1);
-    return last && !weighed
+    return last && !measured
       ? {before: meal.amounts.slice(0, -1), query: describeAmounts([last])}
       : {before: meal.amounts, query: ''};
   }
@@ -137,22 +148,27 @@ export function FoodForm({
   function clearForm() {
     setName('');
     setValues(EMPTY_VALUES);
-    setWeighed(false);
+    setMeasured(false);
     setShowSuggestions(false);
     setError(null);
     setHealthAlert(null);
     ai.reset();
   }
 
-  /** Adds a per-100 g food to the entry; 100 g, ready to type over, if no weight was given. */
-  function addAmount(food: SavedFood) {
-    const added = {food, grams: typed.grams ?? 100};
+  /**
+   * Adds the food to the entry in the typed amount. Without one that is a
+   * serve, or 100 g ready to type over.
+   */
+  function applySuggestion(food: SavedFood) {
+    const added: PickedAmount = food.per100g
+      ? {food, grams: typed.grams ?? 100}
+      : toServes(food, query);
     const amounts = [...before, added];
     clearForm();
     setName(describeAmounts(amounts));
     setValues(toValues(nutritionOf(amounts)));
-    setWeighed(true);
-    if (typed.grams !== null) return;
+    setMeasured(true);
+    if (!('grams' in added) || typed.grams !== null) return;
     // Once the new name is in the input.
     setTimeout(() => {
       const input = nameRef.current;
@@ -163,23 +179,17 @@ export function FoodForm({
     });
   }
 
-  function applySuggestion(item: SavedFood) {
-    if (item.per100g) {
-      addAmount(item);
-      return;
-    }
-    clearForm();
-    setName(item.name);
-    setValues(toValues(item));
-  }
-
-  /** Enter picks the food when a weight was typed and only one food fits. */
+  /** Enter picks the food when an amount was typed and only one food fits. */
   function handleNameKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (event.key !== 'Enter' || typed.grams === null) return;
-    const byMatch = (wanted: string) =>
-      suggestions.filter(
-        (item) => item.per100g && matchFoodName(typed.name, item.name) === wanted,
-      );
+    if (event.key !== 'Enter') return;
+    const hasCount = parseCount(query).count !== null;
+    const matchOf = (item: SavedFood) => {
+      if (item.per100g) {
+        return typed.grams !== null ? matchFoodName(typed.name, item.name) : null;
+      }
+      return hasCount ? matchServe(query, item.name)?.match : null;
+    };
+    const byMatch = (wanted: string) => suggestions.filter((item) => matchOf(item) === wanted);
     const [exact] = byMatch('exact');
     const partial = byMatch('partial');
     const match = exact ?? (partial.length === 1 ? partial[0] : undefined);
@@ -191,9 +201,9 @@ export function FoodForm({
   function handleNameChange(event: React.ChangeEvent<HTMLInputElement>) {
     const text = event.target.value;
     setName(text);
-    if (weighed) {
+    if (measured) {
       // Empty while part of the meal is unknown, so half of it can't be logged.
-      const {amounts, rest} = splitMeal(text, weighedFoods);
+      const {amounts, rest} = splitMeal(text, savedFoods);
       setValues(amounts.length > 0 && !rest ? toValues(nutritionOf(amounts)) : EMPTY_VALUES);
     }
     setShowSuggestions(true);
@@ -207,7 +217,7 @@ export function FoodForm({
     if (!estimate) return;
     setName(estimate.name);
     setValues(toValues(estimate));
-    setWeighed(false);
+    setMeasured(false);
     setHealthAlert(estimate.healthAlert ?? null);
     setError(null);
   }
@@ -227,7 +237,7 @@ export function FoodForm({
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
-        name: isWeighedMeal ? describeAmounts(meal.amounts) : name.trim(),
+        name: isMeasuredMeal ? describeAmounts(meal.amounts) : name.trim(),
         ...nutrition,
         healthAlert,
       }),
@@ -242,7 +252,8 @@ export function FoodForm({
   }
 
   let placeholder = aiEnabled ? 'e.g. 2 eggs on toast with butter' : undefined;
-  if (weighedFoods.length > 0) placeholder = `e.g. 76g ${weighedFoods[0].name}`;
+  const weighedFood = savedFoods.find((item) => item.per100g);
+  if (weighedFood) placeholder = `e.g. 76g ${weighedFood.name}`;
 
   return (
     <Card>
@@ -297,7 +308,7 @@ export function FoodForm({
                           {item.name}
                         </span>
                         <span className="block text-xs text-muted-foreground tabular-nums">
-                          {describeSuggestion(item, typed.grams)}
+                          {describeSuggestion(item, query)}
                         </span>
                       </span>
                       <FoodBasisBadge per100g={item.per100g} />
@@ -306,11 +317,11 @@ export function FoodForm({
                 </ul>
               )}
             </div>
-            {weighed && (
+            {measured && (
               <p className="text-xs text-muted-foreground">
                 {meal.rest
                   ? `Pick a saved food for "${meal.rest}", or enter the numbers yourself.`
-                  : 'Change the grams and the numbers update. Add a comma for another food.'}
+                  : 'Change the amount and the numbers update. Add a comma for another food.'}
               </p>
             )}
             <EstimateNote state={ai} />
@@ -335,7 +346,7 @@ export function FoodForm({
             values={values}
             onChange={(next) => {
               setValues(next);
-              setWeighed(false);
+              setMeasured(false);
             }}
             error={error}
           />
