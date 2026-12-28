@@ -150,6 +150,7 @@ const exerciseGoalSchema = schema<T.ExerciseGoal>('exercise_goals', {
   sides: optional(String),
   steps: optional(String),
   daysMask: {type: Number, required: true},
+  isOptional: {type: Boolean, default: false},
 });
 exerciseGoalSchema.index({userId: 1});
 

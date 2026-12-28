@@ -67,6 +67,7 @@ export type PlanGoal = {
   name: string;
   notes?: string | null;
   days: number[];
+  isOptional?: boolean;
 } & (
   | {exerciseSets: ExerciseSet[]; sides?: Sides}
   | {type: typeof SEQUENCE_TYPE; steps: SequenceStep[]}
@@ -95,6 +96,8 @@ export const planChangeArgsSchema = z.object({
   weight: z.number().min(0).max(1000).optional(),
   durationMin: z.number().int().min(1).max(1440).optional(),
   notes: z.string().max(EXERCISE_NOTES_MAX).optional(),
+  // Offered on its days rather than planned
+  optional: z.boolean().optional(),
   // How the user's own exercise uses its sides; a built-in one's are fixed
   sides: z.enum(SIDES).optional(),
   // A sequence: several built-in exercises back to back, each step one set
@@ -131,6 +134,7 @@ export type CurrentGoal = {
   catalogId?: string | null;
   sides?: string | null;
   daysMask: number;
+  isOptional?: boolean | null;
   updatedAt: Date;
 };
 
@@ -139,6 +143,7 @@ export function toPlanGoal(goal: CurrentGoal): PlanGoal {
     name: goal.name,
     notes: goal.notes,
     days: maskToDays(goal.daysMask),
+    ...(goal.isOptional && {isOptional: true}),
   };
   const steps = isSequence(goal) ? parseSequenceSteps(goal.steps) : null;
   if (steps) return {...base, type: SEQUENCE_TYPE, steps};
@@ -323,6 +328,7 @@ export function buildPlanChange(
       name: args.name,
       notes: normalizeNotes(args.notes),
       days: parseDays(args.days),
+      ...(args.optional && {isOptional: true}),
       type: SEQUENCE_TYPE,
       steps: sequenceSteps(args.steps, catalog),
     };
@@ -341,6 +347,7 @@ export function buildPlanChange(
       name: entry.name,
       notes: normalizeNotes(args.notes),
       days: parseDays(args.days),
+      ...(args.optional && {isOptional: true}),
       exerciseSets:
         type === 'STRENGTH'
           ? strengthSets(args.sets, args.reps, args.weight)
@@ -357,9 +364,11 @@ export function buildPlanChange(
     return {operation: 'remove', ...changeOf};
   }
 
+  const isOptional = args.optional ?? before.isOptional;
   const shared = {
     notes: args.notes === undefined ? before.notes : normalizeNotes(args.notes),
     days: args.days ? parseDays(args.days) : before.days,
+    ...(isOptional !== undefined && {isOptional}),
   };
   let goal: PlanGoal;
   if ('steps' in before) {
@@ -399,6 +408,7 @@ export function buildPlanChange(
       name: goal.name,
       notes: goal.notes,
       days: goal.days,
+      isOptional: goal.isOptional ?? false,
       sides: 'sides' in goal ? goal.sides : undefined,
     });
   if (workKey(goal) === workKey(before) && details(goal) === details(before)) {
@@ -445,6 +455,7 @@ export function planChangeRows(
   const describe = (goal: ExerciseGoalInput): Record<string, string> => ({
     Areas: areas(goal),
     Days: formatDays(goal.days),
+    Optional: goal.isOptional ? 'Yes' : 'No',
     ...('steps' in goal
       ? {Steps: describeSequence(goal.steps).join(' · ')}
       : {Sets: formatPlanSets(goalInputSets(goal))}),
@@ -456,9 +467,9 @@ export function planChangeRows(
     label === 'Steps' && 'steps' in goal ? {lines: describeSequence(goal.steps)} : {};
   if (change.operation !== 'update') {
     const goal = change.operation === 'add' ? change.goal : change.before;
-    // Working both sides together goes without saying, unless it's changing.
+    // Being planned, and working both sides together, go without saying unless changing.
     return Object.entries(describe(goal))
-      .filter(([label, value]) => value !== 'None' && !(label === 'Sides' && value === SIDES_LABELS.both))
+      .filter(([label, value]) => value !== 'None' && !(label === 'Optional' && value === 'No') && !(label === 'Sides' && value === SIDES_LABELS.both))
       .map(([label, after]) => ({label, after, ...linesFor(goal, label)}));
   }
   const before: Record<string, string> = {Name: change.before.name, ...describe(change.before)};

@@ -33,7 +33,7 @@ export type StepDraft = {
   restSec: number;
 };
 
-const BREAK_OPTIONS = [15, 30, 45, 60, 90, 120, 180];
+const BREAK_OPTIONS = [15, 20, 30, 45, 60, 90, 120, 180];
 
 let nextKey = 0;
 
@@ -66,6 +66,14 @@ export function SequenceTag() {
   return (
     <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
       Sequence
+    </span>
+  );
+}
+
+export function OptionalTag() {
+  return (
+    <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+      Optional
     </span>
   );
 }

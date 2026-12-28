@@ -447,3 +447,24 @@ test("a built-in exercise's sides are fixed, and a sequence has none", () => {
     /is a sequence/,
   );
 });
+
+test('an exercise can be added as optional, kept so by other changes, and made planned', () => {
+  const added = buildPlanChange({...circuitArgs, optional: true}, [], catalog);
+  assert.ok(added.operation === 'add');
+  assert.equal(added.goal.isOptional, true);
+  assert.equal(planChangeRows(planChangeSchema.parse(added), catalog).find((row) => row.label === 'Optional')?.after, 'Yes');
+
+  const current = {...sequenceGoal(), isOptional: true};
+  const update = (args: object) => {
+    const change = buildPlanChange({operation: 'update', exerciseId: 'circuit', ...args}, [current], catalog);
+    assert.ok(change.operation === 'update');
+    return change;
+  };
+  assert.equal(update({days: ['Friday']}).goal.isOptional, true);
+  const planned = update({optional: false});
+  assert.equal(planned.goal.isOptional, false);
+  assert.deepEqual(planChangeRows(planChangeSchema.parse(planned), catalog), [
+    {label: 'Optional', before: 'Yes', after: 'No'},
+  ]);
+  assert.throws(() => update({optional: true}), ToolInputError);
+});

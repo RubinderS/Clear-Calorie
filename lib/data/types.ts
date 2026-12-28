@@ -165,6 +165,9 @@ export type ExerciseGoal = {
   steps: string | null;
   // Bit n set = active on JS getDay() n (0 = Sunday)
   daysMask: number;
+  // Offered on its days without being planned: it can stand in for a planned
+  // exercise, and isn't missed when skipped. Null on goals saved before this existed.
+  isOptional: boolean | null;
   createdAt: Date;
   updatedAt: Date;
 };

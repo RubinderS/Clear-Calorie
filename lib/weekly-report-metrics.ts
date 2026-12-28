@@ -121,6 +121,9 @@ export const round1 = (value: number) => roundNumber(value, 1);
 export function computeDailyBreakdown(input: WeekInput): DayBreakdown[] {
   return input.dates.map((date) => {
     const food = input.food.filter((entry) => entry.date === date);
+    const exercisesPlanned = input.plannedCounts.get(date) ?? 0;
+    // Ticked goals keep goalDate even if the goal is later deleted.
+    const ticked = input.exercise.filter((entry) => entry.goalDate === date).length;
     return {
       date,
       foodLogged: food.length > 0,
@@ -129,9 +132,9 @@ export function computeDailyBreakdown(input: WeekInput): DayBreakdown[] {
       carbs: round1(sumNumbers(food.map((entry) => entry.carbs))),
       fat: round1(sumNumbers(food.map((entry) => entry.fat))),
       saturatedFat: round1(sumNumbers(food.map((entry) => entry.saturatedFat))),
-      exercisesPlanned: input.plannedCounts.get(date) ?? 0,
-      // Ticked goals keep goalDate even if the goal is later deleted.
-      exercisesDone: input.exercise.filter((entry) => entry.goalDate === date).length,
+      exercisesPlanned,
+      // An optional exercise can stand in for one planned that day, but not another day's.
+      exercisesDone: Math.min(ticked, exercisesPlanned),
     };
   });
 }

@@ -259,6 +259,7 @@ export const PLAN_CHANGE_PROPERTIES = {
   catalogId: {type: 'string', description: 'The built-in exercise id from search_exercise_catalog; required for add. For update, links the exercise and renames it to the built-in name'},
   type: {type: 'string', enum: ['TIME', 'STRENGTH'], description: 'TIME for cardio or timed work, STRENGTH for sets and reps. Defaults to the built-in exercise type for add'},
   days: {type: 'array', items: {type: 'string', enum: WEEKDAYS.map(({name}) => name)}, description: 'Every weekday it is planned on; required for add'},
+  optional: {type: 'boolean', description: 'true to offer it on its days without planning it: the user can do it instead of a planned exercise, and skipping it is not a miss. Defaults to false for add'},
   sets: {type: 'integer', description: 'For STRENGTH'},
   reps: {type: 'integer', description: 'Reps per set, for STRENGTH'},
   weight: {type: 'number', description: 'Load in kg for every set, for STRENGTH; 0 for none'},
@@ -450,7 +451,7 @@ export const TOOLS = {
 
   get_exercise_plan: defineTool({
     description:
-      "The user's weekly exercise plan (each exercise with its id, weekdays, sets/reps/weight or duration, and notes) and which of today's planned exercises are done. Exercises linked to the built-in list have a catalogId and the body areas they work; ones without are the user's own. sides is how it's done: both sides together, each (every set on the left, then the right) or alternate (each rep one move on each side). Type SEQUENCE items are several exercises done back to back, listed in steps with their breaks.",
+      "The user's weekly exercise plan (each exercise with its id, weekdays, sets/reps/weight or duration, and notes) and which of today's planned exercises are done. Exercises linked to the built-in list have a catalogId and the body areas they work; ones without are the user's own. sides is how it's done: both sides together, each (every set on the left, then the right) or alternate (each rep one move on each side). Type SEQUENCE items are several exercises done back to back, listed in steps with their breaks. Items marked optional are there to swap in for a planned exercise or do as an extra; one not done is not missed.",
     status: 'Checking your exercise plan',
     schema: z.object({}),
     parameters: {type: 'object', properties: {}},
@@ -474,6 +475,7 @@ export const TOOLS = {
             ...(!isSequence(goal) && !goal.catalogId && {sides: toSides(goal.sides)}),
             type: goal.type,
             days: weekdayNames(goal.daysMask),
+            optional: goal.isOptional || undefined,
             detail: formatExerciseDetail(goal),
             steps: isSequence(goal)
               ? describeSequence(parseSequenceSteps(goal.steps) ?? [])
@@ -484,6 +486,7 @@ export const TOOLS = {
             const sets = lastTimeSets.get(goal.id);
             return {
               name: goal.name,
+              optional: goal.isOptional || undefined,
               completed: todaysLogs.some((log) => log.exerciseGoalId === goal.id),
               lastTime: sets
                 ? formatExerciseDetail({type: goal.type, exerciseSets: sets})

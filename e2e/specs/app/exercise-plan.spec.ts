@@ -1,7 +1,7 @@
 import type {Page} from '@playwright/test';
 import {test, expect, nextApiRequest, onNextDialog, trackRequests} from '../../fixtures/test';
 import {seedExerciseGoal} from '../../fixtures/db';
-import {dialog, fillSets, repeat} from '../../fixtures/ui';
+import {card, dialog, fillSets, openQuickLog, repeat} from '../../fixtures/ui';
 import {WEEKDAYS} from '../../../lib/exercise';
 
 const daySection = (page: Page, day: number) => page.locator(`#exerciseGoalsDay-${day}`);
@@ -193,6 +193,7 @@ test('EP-02 add a strength goal on Mon/Wed/Fri', async ({authedPage: page, db, u
     name: 'Kettlebell swings',
     notes: 'Heels down',
     days: [1, 3, 5],
+    isOptional: false,
     exerciseSets: repeat(10, 3).map((reps) => ({reps, weight: 50})),
     sides: 'both',
   });
@@ -224,6 +225,7 @@ test('EP-03 time goal', async ({authedPage: page}) => {
     name: 'Evening walk',
     notes: '',
     days: [0],
+    isOptional: false,
     exerciseSets: [{durationSec: 1200, weight: null}],
     sides: 'both',
   });
@@ -468,6 +470,7 @@ test('EP-15 build a sequence with breaks between its exercises', async ({
     name: 'Cardio circuit',
     notes: '',
     days: [1],
+    isOptional: false,
     type: 'SEQUENCE',
     steps: [
       {name: 'Jumping jack', catalogId: 'jumping-jack', durationSec: 45, weight: null, restSec: 0},
@@ -493,4 +496,60 @@ test('EP-15 build a sequence with breaks between its exercises', async ({
   await expect(edit.getByLabel('Name', {exact: true})).toHaveValue('Cardio circuit');
   await expect(edit.getByLabel('Step 3 time')).toHaveValue('0:45');
   await expect(edit.getByRole('button', {name: 'Add break before step 4'})).toBeVisible();
+});
+
+test('EP-17 an optional skipping rope set, saved once for every day', async ({
+  authedPage: page,
+  db,
+  user,
+}) => {
+  await seedExerciseGoal(db, user.id, {name: 'Rows', days: [1]});
+  await page.goto('/exercise-plan');
+  await page.getByRole('button', {name: 'Add sequence'}).click();
+  const add = dialog(page, 'Add sequence');
+  await add.getByLabel('Name').fill('Rope intervals');
+  await add.getByLabel('Add an exercise to the sequence').fill('skipping rope');
+  await add.getByRole('button', {name: 'Add', exact: true}).click();
+  await add.getByLabel('Step 1 time').fill('0:30');
+  await add.getByRole('button', {name: 'Repeat step 1'}).click();
+  // Later repeats copy the 20 second break.
+  await add.getByLabel('Break before step 2', {exact: true}).selectOption('20');
+  await add.getByRole('button', {name: 'Repeat step 2'}).click();
+  await expect(add.getByLabel('Break before step 3', {exact: true})).toHaveValue('20');
+  await add.getByLabel('Every day').check();
+  await add.getByRole('checkbox', {name: 'Optional sequence'}).check();
+  await add.getByRole('button', {name: 'Add sequence'}).click();
+  await expect(add).toBeHidden();
+
+  const goal = await db.exerciseGoal.findFirstOrThrow({
+    where: {userId: user.id, name: 'Rope intervals'},
+  });
+  expect(goal).toMatchObject({isOptional: true, type: 'SEQUENCE'});
+  expect(
+    JSON.parse(goal.steps!).map((step: {durationSec: number; restSec: number}) => [
+      step.durationSec,
+      step.restSec,
+    ]),
+  ).toEqual([[30, 0], [30, 20], [30, 20]]);
+
+  // It's on every day without making a rest day a workout.
+  await expect(dayToggle(page, 'Monday')).toHaveText(/1 exercise$/);
+  await expect(dayToggle(page, 'Tuesday')).toHaveText(/Rest day$/);
+  await expect(daySection(page, 2)).toContainText('Optional');
+
+  await daySection(page, 2).getByRole('button', {name: 'Edit Rope intervals'}).click();
+  const edit = dialog(page, 'Edit sequence');
+  await expect(edit.getByRole('checkbox', {name: 'Optional sequence'})).toBeChecked();
+  await edit.getByRole('checkbox', {name: 'Optional sequence'}).uncheck();
+  await edit.getByRole('button', {name: 'Update sequence'}).click();
+  await expect(dayToggle(page, 'Tuesday')).toContainText('1 exercise');
+});
+
+test('EP-18 a rest day still offers optional exercises', async ({authedPage: page, db, user}) => {
+  await seedExerciseGoal(db, user.id, {name: 'Rope', isOptional: true});
+  await page.goto('/dashboard');
+  const plan = card(await openQuickLog(page, 'exercise'), "Today's plan");
+  await expect(plan.getByText('Nothing planned for today.')).toBeVisible();
+  await expect(plan.getByText(/of \d+ done/)).toHaveCount(0);
+  await expect(plan.getByRole('button', {name: 'Start Rope'})).toBeVisible();
 });

@@ -38,7 +38,7 @@ import {formatWeekRange} from '@/components/weekly-report';
 import {Decimal, sumNumbers} from '@/lib/decimal';
 import {getPlannedCounts, getTodaysPlanStatus} from '@/lib/exercise-plan';
 import {dayFocus} from '@/lib/day-focus';
-import {goalCatalogIds} from '@/lib/exercise';
+import {goalCatalogIds, planProgress} from '@/lib/exercise';
 import {isAiEnabled} from '@/lib/ai';
 import {
   ROLLING_AVERAGE_DAYS,
@@ -187,12 +187,15 @@ export default async function DashboardPage() {
     else counts.extra++;
   }
   const exerciseData: ExerciseChartDatum[] = weekDates.map((date) => {
-    const {done, extra} = exerciseCounts.get(date)!;
+    const counts = exerciseCounts.get(date)!;
     const planned = weekPlannedCounts.get(date) ?? 0;
+    // Optional exercises stand in for missed ones; beyond the plan they're extras.
+    const done = Math.min(counts.done, planned);
+    const extra = counts.extra + counts.done - done;
     return {
       date: format(parseISO(date), 'MMM dd'),
       done,
-      missed: Math.max(planned - done, 0),
+      missed: planned - done,
       extra,
       isToday: date === today,
     };
@@ -242,9 +245,10 @@ export default async function DashboardPage() {
               goal: calorieGoal,
             }}
             exercise={{
-              done: todaysExerciseGoals.filter((goal) => goal.completed).length,
-              total: todaysExerciseGoals.length,
-              focus: dayFocus(todaysExerciseGoals.map(goalCatalogIds)),
+              ...planProgress(todaysExerciseGoals, (goal) => goal.completed),
+              focus: dayFocus(
+                todaysExerciseGoals.filter((goal) => !goal.isOptional).map(goalCatalogIds),
+              ),
             }}
             macros={macroItems}
             limits={limitItems}

@@ -33,6 +33,7 @@ import {ExerciseAreaTag, ExerciseAreas, ExerciseHowTo} from '@/components/exerci
 import {ExerciseNameInput} from '@/components/exercise-name-input';
 import {useWeekSwaps, weekdayName} from '@/components/day-swap';
 import {
+  OptionalTag,
   SequenceStepsField,
   SequenceTag,
   toStepDrafts,
@@ -82,6 +83,7 @@ export function ExerciseGoalsForm({goals}: ExerciseGoalsFormProps) {
   // A custom exercise done one side at a time; a built-in one's entry says.
   const [sides, setSides] = useState<Sides>('both');
   const [days, setDays] = useState<number[]>([]);
+  const [isOptional, setIsOptional] = useState(false);
 
   const allCollapsed = collapsedDays.length === WEEKDAYS.length;
 
@@ -111,6 +113,7 @@ export function ExerciseGoalsForm({goals}: ExerciseGoalsFormProps) {
     setDetails(EMPTY_EXERCISE_DETAILS);
     setSides('both');
     setDays([]);
+    setIsOptional(false);
     setError(null);
   }
 
@@ -124,6 +127,7 @@ export function ExerciseGoalsForm({goals}: ExerciseGoalsFormProps) {
     setDetails(toDetailValues(goal));
     setSides(toSides(goal.sides));
     setDays(maskToDays(goal.daysMask));
+    setIsOptional(goal.isOptional === true);
     setError(null);
   }
 
@@ -179,6 +183,7 @@ export function ExerciseGoalsForm({goals}: ExerciseGoalsFormProps) {
         name: name.trim(),
         notes,
         days,
+        isOptional,
         ...(sequence
           ? {type: SEQUENCE_TYPE, steps: toStepsPayload(steps)}
           : {...toDetailsPayload(details), ...(!builtIn && {sides})}),
@@ -269,10 +274,11 @@ export function ExerciseGoalsForm({goals}: ExerciseGoalsFormProps) {
               </Button>
             </div>
             {WEEKDAYS.map(({day, name}) => {
-              const dayGoals = goals.filter((goal) =>
-                isActiveOn(goal.daysMask, day),
-              );
-              const focus = dayFocus(dayGoals.map(goalCatalogIds));
+              const onDay = goals.filter((goal) => isActiveOn(goal.daysMask, day));
+              const planned = onDay.filter((goal) => !goal.isOptional);
+              const optional = onDay.filter((goal) => goal.isOptional);
+              const dayGoals = [...planned, ...optional];
+              const focus = dayFocus(planned.map(goalCatalogIds));
               const collapsed = collapsedDays.includes(day);
               return (
                 <section key={day}>
@@ -305,9 +311,9 @@ export function ExerciseGoalsForm({goals}: ExerciseGoalsFormProps) {
                       {/* An open rest day already says so below. */}
                       {(collapsed || dayGoals.length > 0) && (
                         <span className="ml-auto font-normal">
-                          {dayGoals.length === 0
+                          {planned.length === 0
                             ? 'Rest day'
-                            : `${dayGoals.length} ${dayGoals.length === 1 ? 'exercise' : 'exercises'}`}
+                            : `${planned.length} ${planned.length === 1 ? 'exercise' : 'exercises'}`}
                         </span>
                       )}
                     </button>
@@ -327,8 +333,10 @@ export function ExerciseGoalsForm({goals}: ExerciseGoalsFormProps) {
                             className="flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 p-4"
                           >
                             <div className="min-w-0">
-                              <p className="flex min-w-0 items-baseline gap-2">
-                                <span className="truncate font-medium">
+                              {/* Wraps rather than truncates: the tags and
+                                  buttons leave little room for the name on phones. */}
+                              <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                <span className="wrap-break-word min-w-0 font-medium">
                                   {goal.name}
                                 </span>
                                 {isSequence(goal) ? (
@@ -336,6 +344,7 @@ export function ExerciseGoalsForm({goals}: ExerciseGoalsFormProps) {
                                 ) : (
                                   <ExerciseAreaTag catalogId={goal.catalogId} />
                                 )}
+                                {goal.isOptional && <OptionalTag />}
                               </p>
                               <p className="text-xs text-muted-foreground">
                                 {formatExerciseDetail(goal)}
@@ -535,6 +544,25 @@ export function ExerciseGoalsForm({goals}: ExerciseGoalsFormProps) {
               ))}
             </div>
           </fieldset>
+          <div className="flex items-start gap-2">
+            <input
+              id="exerciseGoalOptional"
+              type="checkbox"
+              checked={isOptional}
+              onChange={(event) => setIsOptional(event.target.checked)}
+              aria-describedby="exerciseGoalOptional-hint"
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-input accent-primary"
+            />
+            <div className="space-y-1">
+              <Label htmlFor="exerciseGoalOptional" className="cursor-pointer">
+                Optional {noun}
+              </Label>
+              <p id="exerciseGoalOptional-hint" className="text-xs text-muted-foreground">
+                Ready on these days to do instead of a planned exercise, or as an
+                extra. Skipping it never counts as missed.
+              </p>
+            </div>
+          </div>
           {error && (
             <p role="alert" className="text-sm text-red-500">
               {error}

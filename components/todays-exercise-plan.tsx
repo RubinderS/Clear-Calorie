@@ -42,6 +42,7 @@ import {
   formatExerciseDetail,
   goalCatalogIds,
   isSequence,
+  planProgress,
   setsOf,
   type ExerciseSet,
 } from '@/lib/exercise';
@@ -63,6 +64,8 @@ export type PlannedExercise = {
   catalogId?: string | null;
   /** How a custom exercise uses its sides (see Sides in lib/workout). */
   sides?: string | null;
+  /** Can stand in for a planned exercise, and isn't missed when skipped. */
+  isOptional?: boolean | null;
   /** Sets from the latest time this goal was logged in the past week, if any. */
   lastTimeSets?: ExerciseSet[] | null;
 };
@@ -170,13 +173,15 @@ export function TodaysExercisePlan({
   useEffect(() => {
     if (hasGoals) void loadWorkoutVoice();
   }, [hasGoals]);
-  const doneCount = goals.filter((goal) => completedIds.has(goal.id)).length;
-  const focus = dayFocus(goals.map(goalCatalogIds));
+  const progress = planProgress(goals, (goal) => completedIds.has(goal.id));
+  const focus = dayFocus(goals.filter((goal) => !goal.isOptional).map(goalCatalogIds));
   // On the big screen, done exercises get their own column instead of hiding.
   const split = big && hideCompleted;
   const visibleGoals = hideCompleted
     ? goals.filter((goal) => !completedIds.has(goal.id))
     : goals;
+  const plannedGoals = visibleGoals.filter((goal) => !goal.isOptional);
+  const optionalGoals = visibleGoals.filter((goal) => goal.isOptional);
   const doneGoals = goals.filter((goal) => completedIds.has(goal.id));
 
   if (workout) {
@@ -340,9 +345,9 @@ export function TodaysExercisePlan({
     <Card>
       <CardHeader className="pr-14">
         <CardTitle>{focus ?? "Today's plan"}</CardTitle>
-        {goals.length > 0 && (
+        {progress.total > 0 && (
           <CardDescription>
-            {doneCount} of {goals.length} done
+            {progress.done} of {progress.total} done
           </CardDescription>
         )}
         {/* Centred together: the logs link otherwise sits at the top. */}
@@ -352,7 +357,7 @@ export function TodaysExercisePlan({
         </div>
       </CardHeader>
       <CardContent>
-        {goals.length === 0 ? (
+        {progress.total === 0 ? (
           <p className="text-sm text-muted-foreground">
             Nothing planned for today.{' '}
             <Link
@@ -362,12 +367,27 @@ export function TodaysExercisePlan({
               Plan your exercises
             </Link>
           </p>
-        ) : visibleGoals.length === 0 ? (
+        ) : plannedGoals.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             All planned exercises done.
           </p>
         ) : (
-          <ul className="space-y-2">{visibleGoals.map(goalRow)}</ul>
+          <ul className="space-y-2">{plannedGoals.map(goalRow)}</ul>
+        )}
+        {optionalGoals.length > 0 && (
+          <section aria-labelledby="optional-exercises" className="mt-4 space-y-2">
+            <div>
+              <h3 id="optional-exercises" className="text-sm font-semibold">
+                Optional
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                {progress.total > 0
+                  ? 'Do one instead of a planned exercise, or as an extra'
+                  : 'If you feel like doing something'}
+              </p>
+            </div>
+            <ul className="space-y-2">{optionalGoals.map(goalRow)}</ul>
+          </section>
         )}
         <DaySwapControl className="mt-3" />
         {error && (

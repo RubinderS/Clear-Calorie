@@ -133,6 +133,21 @@ test('exercise metrics count cardio minutes, strength days and plan ticks', () =
   assert.equal(planAdherence({...metrics, exercisesPlanned: 0}), null);
 });
 
+test('ticks beyond the plan, from optional exercises, do not cover another day', () => {
+  const tick = (date: string) => exercise(date, {goalDate: date});
+  const metrics = computeWeekMetrics(
+    input({
+      exercise: [tick('2026-10-05'), tick('2026-10-05'), tick('2026-10-07')],
+      plannedCounts: new Map([
+        ['2026-10-05', 1],
+        ['2026-10-06', 1],
+      ]),
+    }),
+  );
+  assert.equal(metrics.exercisesDone, 1);
+  assert.equal(planAdherence(metrics), 50);
+});
+
 test('weight compares this week’s average with the previous one', () => {
   const metrics = computeWeekMetrics(
     input({

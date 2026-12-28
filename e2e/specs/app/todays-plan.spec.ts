@@ -207,3 +207,33 @@ test('TP-05 undo on a done exercise removes its log', async ({authedPage: page, 
   await expect(plan.getByRole('button', {name: 'Start Squats'})).toBeVisible();
   expect(await db.exerciseLog.count({where: {userId: user.id}})).toBe(0);
 });
+
+test('TP-20 an optional exercise stands in for a planned one', async ({
+  authedPage: page,
+  db,
+  user,
+}) => {
+  await seedExerciseGoal(db, user.id, {name: 'Rope', isOptional: true});
+  const {panel, plan} = await openPlan(page);
+  // Listed apart from the plan, and not owed.
+  await expect(plan.getByText('0 of 2 done')).toBeVisible();
+  const optional = plan.getByRole('region', {name: 'Optional'});
+  await expect(optional.getByRole('listitem')).toHaveText([/^Rope/]);
+
+  await logPlanned(panel, 'Squats');
+  await card(panel, 'Squats').getByRole('button', {name: 'Done', exact: true}).click();
+  await expect(plan.getByText('1 of 2 done')).toBeVisible();
+
+  // Done instead of the jog, which can still be done as well.
+  await logPlanned(panel, 'Rope');
+  await card(panel, 'Rope').getByRole('button', {name: 'Done', exact: true}).click();
+  await expect(plan.getByText('2 of 2 done')).toBeVisible();
+  await expect(optional).toHaveCount(0);
+  await expect(plan.getByRole('button', {name: 'Start Jog'})).toBeVisible();
+  await expect(exerciseProgress(page)).toHaveAttribute('aria-valuenow', '2');
+
+  await logPlanned(panel, 'Jog');
+  await card(panel, 'Jog').getByRole('button', {name: 'Done', exact: true}).click();
+  await expect(plan.getByText('All planned exercises done.')).toBeVisible();
+  await expect(plan.getByText('2 of 2 done')).toBeVisible();
+});

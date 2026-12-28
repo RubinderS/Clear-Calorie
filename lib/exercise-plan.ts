@@ -33,7 +33,7 @@ import {
 } from '@/lib/data/week-swaps';
 import {getDateRange, getTodayDate, toZoned} from '@/lib/timezone';
 
-type PlanGoal = {daysMask: number; createdAt: Date};
+type PlanGoal = {daysMask: number; createdAt: Date; isOptional?: boolean | null};
 
 /** The goal is missing, or changed since the given `updatedAt`. */
 export class ExerciseGoalNotFoundError extends Error {}
@@ -63,6 +63,7 @@ export async function saveExerciseGoal(
     name: input.name,
     notes: normalizeNotes(input.notes),
     daysMask: daysToMask(input.days),
+    isOptional: input.isOptional,
     // A sequence's exercises and tempos are kept per step instead.
     ...('steps' in input
       ? {...toSequenceFields(input.steps), catalogId: null, tempoMs: null, sides: null}
@@ -121,7 +122,7 @@ function plannedWeekdayOn(date: string, maps: Map<string, DayMap>): number {
 }
 
 /**
- * The goals planned today, or on an earlier yyyy-MM-dd `date` from the
+ * The goals planned today, optional ones included, or on an earlier yyyy-MM-dd `date` from the
  * current plan: those on its weekday (after that week's swaps) that existed by then.
  */
 export async function getPlannedExerciseGoals(
@@ -194,6 +195,7 @@ export async function getTodaysPlanStatus(
     sides: goal.sides,
     tempoMs: goal.tempoMs,
     notes: goal.notes,
+    isOptional: goal.isOptional,
     lastTimeSets: lastTimeSets.get(goal.id) ?? null,
     completed: todaysLogs.some((log) => log.exerciseGoalId === goal.id),
   }));
@@ -402,7 +404,10 @@ export async function getWeekSwapOverview(userId: string, timeZone: string) {
   ]);
   const days: WeekSwapDay[] = [1, 2, 3, 4, 5, 6, 0].map((weekday) => {
     const plannedWeekday = scheduledWeekday(state.dayMap, weekday);
-    const dayGoals = all.filter((goal) => isActiveOn(goal.daysMask, plannedWeekday));
+    // Optional exercises don't make a rest day a workout.
+    const dayGoals = all.filter(
+      (goal) => !goal.isOptional && isActiveOn(goal.daysMask, plannedWeekday),
+    );
     return {
       weekday,
       date: dateInWeek(state.weekStart, weekday),

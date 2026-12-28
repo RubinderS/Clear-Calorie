@@ -8,6 +8,7 @@ import {
   exerciseGoalInputSchema,
   goalCatalogIds,
   parseSequenceSteps,
+  planProgress,
   toSequenceFields,
   toSetRows,
   exerciseDetailsSchema,
@@ -54,6 +55,7 @@ test('countPlannedOn counts active goals that existed by the end of the day', ()
   assert.equal(countPlannedOn(goals, 1, dayEnd), 2);
   assert.equal(countPlannedOn(goals, 0, dayEnd), 1);
   assert.equal(countPlannedOn([], 1, dayEnd), 0);
+  assert.equal(countPlannedOn(goals.map((goal) => ({...goal, isOptional: true})), 1, dayEnd), 0);
 });
 
 test('formatExerciseDetail renders strength and time entries', () => {
@@ -338,4 +340,13 @@ test('swapInDayMap trades two days and swapping back undoes it', async () => {
   assert.ok(isIdentityDayMap(swapInDayMap(once, 5, 4)));
   assert.ok(isIdentityDayMap(null));
   assert.ok(!isIdentityDayMap(once));
+});
+
+test('an optional exercise stands in for a planned one but is never owed', () => {
+  const goals = [{id: 'a'}, {id: 'b', isOptional: null}, {id: 'rope', isOptional: true}];
+  const progress = (...done: string[]) => planProgress(goals, ({id}) => done.includes(id));
+  assert.deepEqual(progress('a'), {done: 1, total: 2});
+  assert.deepEqual(progress('a', 'rope'), {done: 2, total: 2});
+  assert.deepEqual(progress('a', 'b', 'rope'), {done: 2, total: 2});
+  assert.deepEqual(planProgress([goals[2]], () => true), {done: 0, total: 0});
 });

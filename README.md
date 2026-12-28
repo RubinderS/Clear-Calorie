@@ -32,7 +32,8 @@ and get an AI-written review of your week, all on your own server.
   numbers for you to review.
 - **🏋️ Exercise plan and workouts.** Plan exercises per weekday, run guided
   sets with a tempo, voice or tone cues and music, and compare against last
-  week's sets. Training on your own? A quick timer and the same music are a
+  week's sets. Add optional ones, like a skipping rope routine, to swap in for
+  a planned exercise on any day. Training on your own? A quick timer and the same music are a
   click away on every page.
 - **🐰 3D exercise animations.** Over 40 built-in exercises, each with a looping
   3D how-to, the muscles it works, steps, form tips and common mistakes.

@@ -391,6 +391,8 @@ export const exerciseGoalInputSchema = z
       .array(z.number().int().min(0).max(6))
       .min(1)
       .refine((days) => new Set(days).size === days.length),
+    // Offered on those days rather than planned; left as it is when not given.
+    isOptional: z.boolean().optional(),
   })
   .and(z.union([sequenceInputSchema, exerciseInputSchema]));
 export type ExerciseGoalInput = z.infer<typeof exerciseGoalInputSchema>;
@@ -475,14 +477,27 @@ export function scheduledWeekday(map: DayMap | null, day: number): number {
   return map?.[day] ?? day;
 }
 
-/** Goals planned for a weekday, ignoring goals created after the day ended. */
+/**
+ * How much of a day's plan is done. Optional exercises aren't part of the
+ * total, but one that's done stands in for a planned one that isn't.
+ */
+export function planProgress<G extends {isOptional?: boolean | null}>(
+  goals: readonly G[],
+  isDone: (goal: G) => boolean,
+): {done: number; total: number} {
+  const total = goals.filter((goal) => !goal.isOptional).length;
+  return {done: Math.min(goals.filter(isDone).length, total), total};
+}
+
+/** Goals planned for a weekday, ignoring optional ones and any created after the day ended. */
 export function countPlannedOn(
-  goals: readonly {daysMask: number; createdAt: Date}[],
+  goals: readonly {daysMask: number; createdAt: Date; isOptional?: boolean | null}[],
   day: number,
   dayEnd: Date,
 ): number {
   return goals.filter(
-    (goal) => isActiveOn(goal.daysMask, day) && goal.createdAt <= dayEnd,
+    (goal) =>
+      !goal.isOptional && isActiveOn(goal.daysMask, day) && goal.createdAt <= dayEnd,
   ).length;
 }
 
