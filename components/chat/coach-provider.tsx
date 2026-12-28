@@ -337,7 +337,7 @@ export function CoachDockButton() {
     <Button
       type="button"
       onClick={context.openCoach}
-      className="pointer-events-auto h-12 rounded-full px-5 shadow-xl"
+      className="pointer-events-auto h-12 rounded-full px-5 shadow-xl max-md:hidden"
     >
       <Sparkles aria-hidden /> Ask coach
     </Button>

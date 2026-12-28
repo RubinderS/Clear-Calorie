@@ -1,9 +1,9 @@
 'use client';
 
-import {useRef, useState, useSyncExternalStore} from 'react';
+import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {ChevronDown, Loader2, Music, Play, Square} from 'lucide-react';
 import {Button} from '@/components/ui/button';
-import {useBigScreen} from '@/components/workout-big-screen';
+import {useBigScreen, useIsDesktop} from '@/components/workout-big-screen';
 import {
   getMusicState,
   getServerMusicState,
@@ -11,7 +11,9 @@ import {
   stopMusic,
   subscribeMusic,
 } from '@/lib/music-player';
+import {useWakeLock} from '@/lib/use-wake-lock';
 import {ALL_MUSIC_TRACKS, preloadWorkoutMusic} from '@/lib/workout-music';
+import {unlockAudio} from '@/lib/workout-sound';
 import {cn} from '@/lib/utils';
 
 /**
@@ -21,6 +23,7 @@ import {cn} from '@/lib/utils';
  */
 export function MusicPicker({className}: {className?: string}) {
   const big = useBigScreen();
+  const desktop = useIsDesktop();
   const [open, setOpen] = useState(false);
   const {track, loading, failed} = useSyncExternalStore(
     subscribeMusic,
@@ -28,6 +31,19 @@ export function MusicPicker({className}: {className?: string}) {
     getServerMusicState,
   );
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const playing = track !== null;
+  // A phone locking its screen would cut the music off.
+  useWakeLock(playing && !desktop);
+
+  // Phones suspend the sound for a call or a locked screen; carry on after.
+  useEffect(() => {
+    if (!playing) return;
+    const resume = () => {
+      if (document.visibilityState === 'visible') unlockAudio();
+    };
+    document.addEventListener('visibilitychange', resume);
+    return () => document.removeEventListener('visibilitychange', resume);
+  }, [playing]);
 
   return (
     <div className={cn('pointer-events-none flex items-end', className)}>

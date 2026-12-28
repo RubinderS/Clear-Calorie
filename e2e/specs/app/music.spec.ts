@@ -76,3 +76,35 @@ test("MU-02 a picked track and a guided workout's music never play together", as
     await page.evaluate(() => localStorage.getItem('clearcalorie:workout-prefs')),
   ).toBe(JSON.stringify({cues: 'off', music: true}));
 });
+
+test('MU-03 phones have the timer and music buttons, clear of the page @mobile', async ({
+  authedPage: page,
+}) => {
+  await page.goto('/dashboard');
+  const timer = page.getByRole('button', {name: 'Timer', exact: true});
+  const music = page.getByRole('button', {name: 'Music', exact: true});
+  await expect(timer).toBeInViewport({ratio: 1});
+  await expect(music).toBeInViewport({ratio: 1});
+
+  // Scrolled to the end, the page's content stops above them.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const contentEnd = async () => {
+    const box = (await page.locator('main > div').boundingBox())!;
+    return box.y + box.height;
+  };
+  await expect
+    .poll(async () => (await contentEnd()) <= (await timer.boundingBox())!.y)
+    .toBe(true);
+
+  // Both panels fit on the screen together, and work.
+  await timer.tap();
+  await music.tap();
+  const timerPanel = page.getByRole('region', {name: 'Timer'});
+  const musicPanel = page.getByRole('region', {name: 'Music'});
+  await timerPanel.getByRole('button', {name: 'Start a 60 second timer'}).tap();
+  await musicPanel.getByRole('button', {name: 'Dance'}).tap();
+  await expect(timerPanel).toBeInViewport({ratio: 1});
+  await expect(musicPanel).toBeInViewport({ratio: 1});
+  await musicPanel.getByRole('button', {name: 'Hide music'}).tap();
+  await expect(page.getByRole('button', {name: 'Music, Dance playing'})).toBeVisible();
+});

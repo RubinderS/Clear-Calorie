@@ -4,7 +4,7 @@ import {useRef, useState, useSyncExternalStore} from 'react';
 import {ChevronDown, Minus, Pause, Play, Plus, RotateCcw, Timer} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {ProgressRing} from '@/components/ui/progress-ring';
-import {useBigScreen} from '@/components/workout-big-screen';
+import {useBigScreen, useIsDesktop} from '@/components/workout-big-screen';
 import {
   QUICK_TIMER_COUNT_SECONDS,
   QUICK_TIMER_PRESETS,
@@ -18,6 +18,7 @@ import {
   toggleQuickTimer,
   type QuickTimer as QuickTimerState,
 } from '@/lib/quick-timer';
+import {useWakeLock} from '@/lib/use-wake-lock';
 import {playTimerChime, unlockAudio} from '@/lib/workout-sound';
 import {cn} from '@/lib/utils';
 
@@ -104,10 +105,13 @@ const getServerSnapshot = (): Snapshot => ({timer: null, now: 0});
  */
 export function QuickTimer({className}: {className?: string}) {
   const big = useBigScreen();
+  const desktop = useIsDesktop();
   const [open, setOpen] = useState(false);
   const {timer, now} = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const running = timer !== null && quickTimerRunning(timer);
+  // A phone locking its screen would silence the chimes.
+  useWakeLock(running && !desktop);
 
   const leftMs = timer ? quickTimerLeftMs(timer, now) : 0;
   const seconds = timer ? quickTimerSeconds(timer, now) : 0;
