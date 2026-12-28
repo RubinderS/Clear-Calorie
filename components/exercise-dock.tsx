@@ -1,6 +1,7 @@
 'use client';
 
 import {BigScreenCoach} from '@/components/chat/coach-provider';
+import {MusicPicker} from '@/components/music-picker';
 import {QuickTimer} from '@/components/quick-timer';
 import {cn} from '@/lib/utils';
 
@@ -22,7 +23,7 @@ export const DOCK_STRIP = 'pb-12';
 
 /**
  * The buttons an exercise pop-up's big screen keeps in its bottom-right
- * corner, workout or not: the timer, and the coach beside it. They're pinned
+ * corner, workout or not: the timer, music and the coach. They're pinned
  * to the window, which mustn't scroll, and move aside for the coach's panel.
  * `inCard` puts them inside the corner of a card filling the window, rather
  * than in the window's own corner. The pop-up's normal view has neither.
@@ -32,11 +33,12 @@ export function ExerciseDock({big, inCard = false}: {big: boolean; inCard?: bool
   return (
     <div
       className={cn(
-        'pointer-events-none fixed bottom-6 right-6 z-30 flex items-end gap-3 max-md:hidden has-data-coach-panel:right-[calc(420px+1.5rem)]',
+        'pointer-events-none fixed bottom-6 right-6 z-30 flex flex-wrap items-end justify-end gap-3 max-md:hidden has-data-coach-panel:right-[calc(420px+1.5rem)]',
         inCard && IN_CARD,
       )}
     >
       <QuickTimer />
+      <MusicPicker />
       <BigScreenCoach />
     </div>
   );

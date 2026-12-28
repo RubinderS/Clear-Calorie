@@ -88,6 +88,7 @@ import {
   preloadWorkoutMusic,
   type WorkoutMusic,
 } from '@/lib/workout-music';
+import {claimMusic} from '@/lib/music-player';
 import {
   createWorkoutSound,
   loadWorkoutVoice,
@@ -1150,6 +1151,13 @@ function ActiveWorkout({
     step.kind === 'rest',
     isCalmExercise(stepPart(step)?.catalogId ?? goal.catalogId),
   );
+
+  // Takes over from a track picked with the Music button, and gives way to
+  // one picked during the workout, without changing the saved choice.
+  useEffect(() => {
+    if (!musicOn) return;
+    return claimMusic(() => setMusicOn(false));
+  }, [musicOn]);
 
   function toggleMusic() {
     unlockAudio();

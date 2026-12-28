@@ -405,9 +405,6 @@ export async function createWorkoutMusic(
     transport.position = 0;
   }
   liveCount++;
-  transport.bpm.value = song.bpm;
-  transport.swing = song.swing;
-  transport.swingSubdivision = "16n";
   const eventId = transport.scheduleRepeat(playStep, "16n");
 
   // Created silent and stopped, so it can load early and start on cue.
@@ -418,6 +415,11 @@ export async function createWorkoutMusic(
     setPlaying(playing) {
       if (disposed) return;
       if (playing) {
+        // Set here, not on creation, so a track that loads late and is dropped
+        // never changes the tempo of the one playing.
+        transport.bpm.value = song.bpm;
+        transport.swing = song.swing;
+        transport.swingSubdivision = "16n";
         if (transport.state !== "started") transport.start("+0.05");
         if (!started) fade.gain.rampTo(MUSIC_LEVEL, FADE_IN_S);
         started = true;
@@ -448,6 +450,14 @@ export async function createWorkoutMusic(
 
 /** The calm track's name, shown as "Music: Calm". */
 export const CALM_TRACK = "Calm";
+
+/** Every track there is to pick from: the gym beats, then the calm one. */
+export const ALL_MUSIC_TRACKS = [...MUSIC_TRACKS, CALM_TRACK];
+
+/** The named track, of ALL_MUSIC_TRACKS. Call as createWorkoutMusic. */
+export function createTrackMusic(name: string): Promise<WorkoutMusic> {
+  return name === CALM_TRACK ? createCalmMusic() : createWorkoutMusic(name);
+}
 
 // One beat a second; each chord holds for two bars, eight seconds.
 const CALM_BPM = 60;
@@ -547,8 +557,6 @@ export async function createCalmMusic(): Promise<WorkoutMusic> {
     transport.position = 0;
   }
   liveCount++;
-  transport.bpm.value = CALM_BPM;
-  transport.swing = 0;
   const eventId = transport.scheduleRepeat(playBeat, "4n");
 
   // Created silent and stopped, so it can load early and start on cue.
@@ -560,6 +568,8 @@ export async function createCalmMusic(): Promise<WorkoutMusic> {
     setPlaying(playing) {
       if (disposed) return;
       if (playing) {
+        transport.bpm.value = CALM_BPM;
+        transport.swing = 0;
         if (transport.state !== "started") transport.start("+0.05");
         if (!sounding) drone.triggerAttack(CALM_DRONE, Tone.now());
         sounding = true;
