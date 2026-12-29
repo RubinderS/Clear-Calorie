@@ -2,6 +2,7 @@
 
 import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {ChevronDown, Loader2, Music, Play, Square} from 'lucide-react';
+import {DockBubble} from '@/components/dock-bubble';
 import {Button} from '@/components/ui/button';
 import {useBigScreen, useIsDesktop} from '@/components/workout-big-screen';
 import {
@@ -27,7 +28,7 @@ export function useMusicOn() {
  * Background music for training without a guided workout, on the Exercise page
  * and exercise big screens. A button opens the list of tracks: click one to play
  * it, which closes the list, and again to stop. It keeps playing, named on the
- * button, while closed.
+ * button, while closed, with a button beside it to stop.
  */
 export function MusicPicker({className}: {className?: string}) {
   const big = useBigScreen();
@@ -55,7 +56,11 @@ export function MusicPicker({className}: {className?: string}) {
 
   function close() {
     setOpen(false);
-    // The button that opened it, once it's back.
+    focusToggle();
+  }
+
+  // The button that opens it, once it's back, if this page keeps it.
+  function focusToggle() {
     requestAnimationFrame(() => toggleRef.current?.focus({preventScroll: true}));
   }
 
@@ -125,25 +130,25 @@ export function MusicPicker({className}: {className?: string}) {
           )}
         </section>
       ) : (
-        <Button
+        <DockBubble
           ref={toggleRef}
-          type="button"
-          variant={track ? 'default' : 'outline'}
-          className={cn(
-            'pointer-events-auto h-11 rounded-full bg-card px-4 shadow-lg',
-            track && 'bg-primary',
-            big && 'h-12 px-5',
-          )}
-          aria-label={track ? `Music, ${track} playing` : 'Music'}
-          aria-busy={loading}
-          onClick={() => {
+          on={playing}
+          big={big}
+          label={track ? `Music, ${track} playing` : 'Music'}
+          busy={loading}
+          stopLabel="Stop music"
+          onOpen={() => {
             setOpen(true);
             void preloadWorkoutMusic().catch(() => {});
+          }}
+          onStop={() => {
+            stopMusic();
+            focusToggle();
           }}
         >
           {loading ? <Loader2 aria-hidden className="animate-spin" /> : <Music aria-hidden />}
           {track ?? 'Music'}
-        </Button>
+        </DockBubble>
       )}
     </div>
   );

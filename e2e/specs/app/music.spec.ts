@@ -161,3 +161,34 @@ test("MU-05 a track that can't load reopens the list to say so", async ({authedP
   await panel.getByRole('button', {name: 'House', exact: true}).click();
   await expect(panel.getByRole('alert')).toHaveText("Couldn't play that track. Try again.");
 });
+
+test('MU-06 the closed timer and music buttons stop without opening @mobile', async ({
+  authedPage: page,
+}) => {
+  await openExercisePage(page);
+  const timer = page.getByRole('button', {name: 'Timer', exact: true});
+  const music = page.getByRole('button', {name: 'Music', exact: true});
+  const stopTimer = page.getByRole('button', {name: 'Stop timer'});
+  const stopMusic = page.getByRole('button', {name: 'Stop music'});
+  await expect(timer).toBeVisible();
+  // Nothing to stop yet.
+  await expect(stopTimer).toHaveCount(0);
+  await expect(stopMusic).toHaveCount(0);
+
+  await timer.click();
+  await page.getByRole('button', {name: 'Start a 60 second timer'}).click();
+  await music.click();
+  await page.getByRole('button', {name: 'Hip hop', exact: true}).click();
+  await expect(stopTimer).toBeInViewport({ratio: 1});
+  await expect(stopMusic).toBeInViewport({ratio: 1});
+
+  // Each stops its own, and leaves the button that opens it.
+  await stopTimer.click();
+  await expect(timer).toBeFocused();
+  await expect(stopTimer).toHaveCount(0);
+  await expect(page.getByRole('button', {name: 'Music, Hip hop playing'})).toBeVisible();
+  await stopMusic.click();
+  await expect(music).toBeFocused();
+  await expect(stopMusic).toHaveCount(0);
+  await expect(page.getByRole('region', {name: /^(Timer|Music)$/})).toHaveCount(0);
+});

@@ -2,6 +2,7 @@
 
 import {useRef, useState, useSyncExternalStore} from 'react';
 import {ChevronDown, Minus, Pause, Play, Plus, RotateCcw, Timer} from 'lucide-react';
+import {DockBubble} from '@/components/dock-bubble';
 import {Button} from '@/components/ui/button';
 import {ProgressRing} from '@/components/ui/progress-ring';
 import {useBigScreen, useIsDesktop} from '@/components/workout-big-screen';
@@ -109,7 +110,7 @@ export function useQuickTimerOn() {
  * Quick countdowns of 10 seconds to a minute, on the Exercise page and exercise
  * big screens: a plank hold, a stretch, a rest between sets logged by hand. A button opens
  * it, and starting or resuming a countdown closes it again; it keeps counting,
- * shown on the button. The last seconds chime and the end rings the set-end
+ * shown on the button, with one beside it to stop. The last seconds chime and the end rings the set-end
  * chord, as a workout does.
  */
 export function QuickTimer({className}: {className?: string}) {
@@ -129,7 +130,11 @@ export function QuickTimer({className}: {className?: string}) {
 
   function close() {
     setOpen(false);
-    // The button that opened it, once it's back.
+    focusToggle();
+  }
+
+  // The button that opens it, once it's back, if this page keeps it.
+  function focusToggle() {
     requestAnimationFrame(() => toggleRef.current?.focus({preventScroll: true}));
   }
 
@@ -254,17 +259,17 @@ export function QuickTimer({className}: {className?: string}) {
           )}
         </section>
       ) : (
-        <Button
+        <DockBubble
           ref={toggleRef}
-          type="button"
-          variant={timer && !done ? 'default' : 'outline'}
-          className={cn(
-            'pointer-events-auto h-11 rounded-full bg-card px-4 shadow-lg',
-            timer && !done && 'bg-primary',
-            big && 'h-12 px-5',
-          )}
-          aria-label={timer && !done ? `Timer, ${seconds} seconds left` : 'Timer'}
-          onClick={() => setOpen(true)}
+          on={timer !== null && !done}
+          big={big}
+          label={timer && !done ? `Timer, ${seconds} seconds left` : 'Timer'}
+          stopLabel="Stop timer"
+          onOpen={() => setOpen(true)}
+          onStop={() => {
+            update(() => null);
+            focusToggle();
+          }}
         >
           <Timer aria-hidden />
           {timer && !done ? (
@@ -275,7 +280,7 @@ export function QuickTimer({className}: {className?: string}) {
           ) : (
             'Timer'
           )}
-        </Button>
+        </DockBubble>
       )}
     </div>
   );
