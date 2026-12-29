@@ -19,7 +19,8 @@ import {cn} from '@/lib/utils';
 /**
  * Background music for training without a guided workout, on every page and
  * exercise big screen. A button opens the list of tracks: click one to play
- * it, and again to stop. It keeps playing, named on the button, while closed.
+ * it, which closes the list, and again to stop. It keeps playing, named on the
+ * button, while closed.
  */
 export function MusicPicker({className}: {className?: string}) {
   const big = useBigScreen();
@@ -45,6 +46,19 @@ export function MusicPicker({className}: {className?: string}) {
     return () => document.removeEventListener('visibilitychange', resume);
   }, [playing]);
 
+  function close() {
+    setOpen(false);
+    // The button that opened it, once it's back.
+    requestAnimationFrame(() => toggleRef.current?.focus({preventScroll: true}));
+  }
+
+  async function play(name: string) {
+    close();
+    await playMusic(name);
+    // Back to the tracks, to say so and offer another try.
+    if (getMusicState().failed) setOpen(true);
+  }
+
   return (
     <div className={cn('pointer-events-none flex items-end', className)}>
       {open ? (
@@ -65,11 +79,7 @@ export function MusicPicker({className}: {className?: string}) {
               size="icon"
               className="-mr-2 size-9"
               aria-label="Hide music"
-              onClick={() => {
-                setOpen(false);
-                // The button that opened it, once it's back.
-                requestAnimationFrame(() => toggleRef.current?.focus({preventScroll: true}));
-              }}
+              onClick={close}
             >
               <ChevronDown aria-hidden />
             </Button>
@@ -86,7 +96,7 @@ export function MusicPicker({className}: {className?: string}) {
                   className={cn('h-10 justify-start px-3', big && 'h-12 text-base')}
                   aria-pressed={picked}
                   aria-busy={picked && loading}
-                  onClick={() => (picked ? stopMusic() : void playMusic(name))}
+                  onClick={() => (picked ? stopMusic() : void play(name))}
                 >
                   {!picked ? (
                     <Play aria-hidden />
@@ -118,12 +128,13 @@ export function MusicPicker({className}: {className?: string}) {
             big && 'h-12 px-5',
           )}
           aria-label={track ? `Music, ${track} playing` : 'Music'}
+          aria-busy={loading}
           onClick={() => {
             setOpen(true);
             void preloadWorkoutMusic().catch(() => {});
           }}
         >
-          <Music aria-hidden />
+          {loading ? <Loader2 aria-hidden className="animate-spin" /> : <Music aria-hidden />}
           {track ?? 'Music'}
         </Button>
       )}

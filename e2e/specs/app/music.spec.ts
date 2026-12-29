@@ -13,20 +13,27 @@ test('MU-01 the Music button opens every track, and plays, switches and stops th
   const track = (name: string) => panel.getByRole('button', {name, exact: true});
   await expect(panel.locator('[aria-pressed]')).toHaveText(TRACKS);
 
+  // Picking a track closes the list, back to the button that names it.
   await track('House').click();
-  await expect(track('House')).toHaveAttribute('aria-pressed', 'true');
-  await expect(track('House')).toHaveAttribute('aria-busy', 'false');
+  await expect(panel).toHaveCount(0);
+  const house = page.getByRole('button', {name: 'Music, House playing'});
+  await expect(house).toBeFocused();
+  await expect(house).toHaveAttribute('aria-busy', 'false');
 
   // Only the last one picked plays, however quickly they're clicked.
+  await house.click();
+  await expect(track('House')).toHaveAttribute('aria-pressed', 'true');
   await track('Techno').click();
+  await page.getByRole('button', {name: 'Music, Techno playing'}).click();
   await track('Calm').click();
-  await expect(track('Calm')).toHaveAttribute('aria-busy', 'false');
-  await expect(panel.locator('[aria-pressed=true]')).toHaveText(['Calm']);
-
-  // Closed, it carries on, on other pages too.
-  await panel.getByRole('button', {name: 'Hide music'}).click();
   const playing = page.getByRole('button', {name: 'Music, Calm playing'});
+  await expect(playing).toHaveAttribute('aria-busy', 'false');
+  await playing.click();
+  await expect(panel.locator('[aria-pressed=true]')).toHaveText(['Calm']);
+  await panel.getByRole('button', {name: 'Hide music'}).click();
   await expect(playing).toBeFocused();
+
+  // It carries on, on other pages too, until stopped, which leaves the list open.
   await page.locator('header nav').getByRole('link', {name: 'Foods'}).click();
   await expect(page).toHaveURL('/foods');
   await playing.click();
@@ -50,8 +57,8 @@ test("MU-02 a picked track and a guided workout's music never play together", as
   const panel = frame.getByRole('region', {name: 'Music'});
   const house = panel.getByRole('button', {name: 'House', exact: true});
   await house.click();
-  await expect(house).toHaveAttribute('aria-busy', 'false');
-  await panel.getByRole('button', {name: 'Hide music'}).click();
+  const playing = frame.getByRole('button', {name: 'Music, House playing'});
+  await expect(playing).toHaveAttribute('aria-busy', 'false');
 
   // A workout with its music off leaves the picked track playing.
   await frame.getByRole('button', {name: 'Start Press'}).click();
@@ -59,7 +66,7 @@ test("MU-02 a picked track and a guided workout's music never play together", as
   await workout.getByRole('radio', {name: 'Off'}).click();
   await workout.getByRole('button', {name: 'Start 2 sets'}).click();
   await expect(workout.getByTestId('step-label')).toHaveText('Set 1 of 2');
-  await expect(frame.getByRole('button', {name: 'Music, House playing'})).toBeVisible();
+  await expect(playing).toBeVisible();
 
   // Turning the workout's own on takes over.
   await workout.getByRole('button', {name: 'Music off'}).click();
@@ -71,7 +78,7 @@ test("MU-02 a picked track and a guided workout's music never play together", as
   await frame.getByRole('button', {name: 'Music', exact: true}).click();
   await house.click();
   await expect(workout.getByRole('button', {name: 'Music off'})).toBeVisible();
-  await expect(house).toHaveAttribute('aria-pressed', 'true');
+  await expect(playing).toBeVisible();
   expect(
     await page.evaluate(() => localStorage.getItem('clearcalorie:workout-prefs')),
   ).toBe(JSON.stringify({cues: 'off', music: true}));
@@ -96,15 +103,52 @@ test('MU-03 phones have the timer and music buttons, clear of the page @mobile',
     .poll(async () => (await contentEnd()) <= (await timer.boundingBox())!.y)
     .toBe(true);
 
-  // Both panels fit on the screen together, and work.
+  // Both panels fit on the screen together, and close once they start something.
   await timer.tap();
   await music.tap();
   const timerPanel = page.getByRole('region', {name: 'Timer'});
   const musicPanel = page.getByRole('region', {name: 'Music'});
-  await timerPanel.getByRole('button', {name: 'Start a 60 second timer'}).tap();
-  await musicPanel.getByRole('button', {name: 'Dance'}).tap();
   await expect(timerPanel).toBeInViewport({ratio: 1});
   await expect(musicPanel).toBeInViewport({ratio: 1});
-  await musicPanel.getByRole('button', {name: 'Hide music'}).tap();
+  await timerPanel.getByRole('button', {name: 'Start a 60 second timer'}).tap();
+  await expect(timerPanel).toHaveCount(0);
+  await expect(page.getByRole('button', {name: /^Timer, \d+ seconds left$/})).toBeVisible();
+  await expect(musicPanel).toBeVisible();
+  await musicPanel.getByRole('button', {name: 'Dance'}).tap();
+  await expect(musicPanel).toHaveCount(0);
   await expect(page.getByRole('button', {name: 'Music, Dance playing'})).toBeVisible();
+});
+
+test('MU-04 the timer closes when started or resumed, and stays open for changes', async ({
+  authedPage: page,
+}) => {
+  await page.goto('/dashboard');
+  await page.getByRole('button', {name: 'Timer', exact: true}).click();
+  const panel = page.getByRole('region', {name: 'Timer'});
+  await panel.getByRole('button', {name: 'Start a 60 second timer'}).click();
+  await expect(panel).toHaveCount(0);
+  const counting = page.getByRole('button', {name: /^Timer, \d+ seconds left$/});
+  await expect(counting).toBeFocused();
+
+  await counting.click();
+  await panel.getByRole('button', {name: '5 seconds more'}).click();
+  await panel.getByRole('button', {name: 'Pause timer'}).click();
+  await expect(panel.getByText('Paused')).toBeVisible();
+  await panel.getByRole('button', {name: 'Resume timer'}).click();
+  await expect(panel).toHaveCount(0);
+
+  await counting.click();
+  await panel.getByRole('button', {name: 'Clear timer'}).click();
+  await expect(panel).toBeVisible();
+});
+
+test("MU-05 a track that can't load reopens the list to say so", async ({authedPage: page}) => {
+  await page.goto('/dashboard');
+  // The page is loaded, so the only scripts left to fetch are the music's.
+  await page.waitForLoadState('networkidle');
+  await page.route('**/_next/static/**/*.js*', (route) => route.abort());
+  await page.getByRole('button', {name: 'Music', exact: true}).click();
+  const panel = page.getByRole('region', {name: 'Music'});
+  await panel.getByRole('button', {name: 'House', exact: true}).click();
+  await expect(panel.getByRole('alert')).toHaveText("Couldn't play that track. Try again.");
 });

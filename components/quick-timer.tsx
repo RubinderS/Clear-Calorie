@@ -100,8 +100,9 @@ const getServerSnapshot = (): Snapshot => ({timer: null, now: 0});
 /**
  * Quick countdowns of 10 seconds to a minute, on every page and exercise big
  * screen: a plank hold, a stretch, a rest between sets logged by hand. A button opens
- * it; it keeps counting, shown on the button, while closed. The last seconds
- * chime and the end rings the set-end chord, as a workout does.
+ * it, and starting or resuming a countdown closes it again; it keeps counting,
+ * shown on the button. The last seconds chime and the end rings the set-end
+ * chord, as a workout does.
  */
 export function QuickTimer({className}: {className?: string}) {
   const big = useBigScreen();
@@ -117,6 +118,12 @@ export function QuickTimer({className}: {className?: string}) {
   const seconds = timer ? quickTimerSeconds(timer, now) : 0;
   const done = timer !== null && leftMs === 0;
   const progress = timer ? (100 * leftMs) / timer.totalMs : 0;
+
+  function close() {
+    setOpen(false);
+    // The button that opened it, once it's back.
+    requestAnimationFrame(() => toggleRef.current?.focus({preventScroll: true}));
+  }
 
   return (
     <div
@@ -140,11 +147,7 @@ export function QuickTimer({className}: {className?: string}) {
               size="icon"
               className="-mr-2 size-9"
               aria-label="Hide timer"
-              onClick={() => {
-                setOpen(false);
-                // The button that opened it, once it's back.
-                requestAnimationFrame(() => toggleRef.current?.focus({preventScroll: true}));
-              }}
+              onClick={close}
             >
               <ChevronDown aria-hidden />
             </Button>
@@ -183,7 +186,10 @@ export function QuickTimer({className}: {className?: string}) {
                 variant="outline"
                 className={cn('h-10 px-0 tabular-nums', big && 'h-12 text-base')}
                 aria-label={`Start a ${preset} second timer`}
-                onClick={() => startTimer(preset)}
+                onClick={() => {
+                  startTimer(preset);
+                  close();
+                }}
               >
                 {preset < 60 ? `${preset}s` : `${preset / 60}m`}
               </Button>
@@ -209,7 +215,10 @@ export function QuickTimer({className}: {className?: string}) {
                 className="h-10 px-0"
                 aria-label={running ? 'Pause timer' : 'Resume timer'}
                 disabled={done}
-                onClick={() => update((t, time) => t && toggleQuickTimer(t, time))}
+                onClick={() => {
+                  update((t, time) => t && toggleQuickTimer(t, time));
+                  if (!running) close();
+                }}
               >
                 {running ? <Pause aria-hidden /> : <Play aria-hidden />}
               </Button>
