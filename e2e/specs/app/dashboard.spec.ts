@@ -264,7 +264,7 @@ test('DSH-10 weight chart shows the latest seven entries', async ({
 });
 
 test.describe('DSH-11 quick log dialogs', () => {
-  for (const panel of ['food', 'exercise', 'body'] as const) {
+  for (const panel of ['food', 'body'] as const) {
     test(`${panel}: opens, closes and links to logs`, async ({authedPage: page}) => {
       await page.goto('/dashboard');
 

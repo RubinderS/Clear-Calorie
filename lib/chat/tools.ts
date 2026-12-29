@@ -748,7 +748,7 @@ export const TOOLS = {
 
   propose_exercise_log: defineTool({
     description:
-      "Propose logging an exercise the user did, today or on an earlier day. Shows the user a card to confirm. Use only when the user asks to log something. Today's planned exercises are ticked off on the dashboard instead. To tick off a planned exercise on an earlier day, pass its exerciseId from get_exercise_plan with the date; it logs the planned sets unless you pass what they actually did.",
+      "Propose logging an exercise the user did, today or on an earlier day. Shows the user a card to confirm. Use only when the user asks to log something. Today's planned exercises are ticked off on the Exercise page instead. To tick off a planned exercise on an earlier day, pass its exerciseId from get_exercise_plan with the date; it logs the planned sets unless you pass what they actually did.",
     status: 'Preparing the exercise',
     schema: z.object({
       name: z.string().trim().min(1).max(100).optional(),
@@ -782,7 +782,7 @@ export const TOOLS = {
 
       if (args.exerciseId) {
         if (!pastDay) {
-          return {result: {error: "Today's planned exercises are ticked off on the dashboard. Tell the user to tick it off there."}};
+          return {result: {error: "Today's planned exercises are ticked off on the Exercise page. Tell the user to tick it off there."}};
         }
         const planned = await getPlannedExerciseGoals(ctx.userId, ctx.timeZone, pastDay);
         const goal = planned.find(({id}) => id === args.exerciseId);

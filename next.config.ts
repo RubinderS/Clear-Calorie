@@ -11,17 +11,14 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   allowedDevOrigins: lanAddresses,
   // The separate log pages were merged into tabs on /logs; weight now lives
-  // on the Body tab.
+  // on the Body tab. /exercise is a page of its own again, and the plan a
+  // pop-up on it.
   async redirects() {
     return [
-      ['food', 'food'],
-      ['exercise', 'exercise'],
-      ['weight', 'body'],
-    ].map(([page, tab]) => ({
-      source: `/${page}`,
-      destination: `/logs?tab=${tab}`,
-      permanent: false,
-    }));
+      ['/food', '/logs?tab=food'],
+      ['/weight', '/logs?tab=body'],
+      ['/exercise-plan', '/exercise?plan'],
+    ].map(([source, destination]) => ({source, destination, permanent: false}));
   },
 };
 

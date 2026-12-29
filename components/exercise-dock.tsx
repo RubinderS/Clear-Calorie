@@ -22,11 +22,11 @@ const IN_CARD =
 export const DOCK_STRIP = 'pb-12';
 
 /**
- * The buttons an exercise pop-up's big screen keeps in its bottom-right
- * corner, workout or not: the timer, music and the coach. They're pinned
+ * The buttons the Exercise page, on desktop, and a How to's big screen keep in
+ * their bottom-right corner, workout or not: the timer, music and the coach. They're pinned
  * to the window, which mustn't scroll, and move aside for the coach's panel.
  * `inCard` puts them inside the corner of a card filling the window, rather
- * than in the window's own corner. The pop-up's normal view has neither.
+ * than in the window's own corner. A How to's normal view has none.
  */
 export function ExerciseDock({big, inCard = false}: {big: boolean; inCard?: boolean}) {
   if (!big) return null;

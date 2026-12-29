@@ -56,7 +56,12 @@ export function useIsDesktop() {
   );
 }
 
-export type BigScreenState = {big: boolean; setBig: (big: boolean) => void};
+export type BigScreenState = {
+  big: boolean;
+  setBig: (big: boolean) => void;
+  /** Always the size it is, as on the Exercise page, so F11 stays the browser's. */
+  fixed?: boolean;
+};
 
 /**
  * A window's state, plus a screen inside it that Escape goes back from.
@@ -82,7 +87,7 @@ export function useBigScreen(): boolean {
 }
 
 // Windows and screens listening for the keys, innermost (last opened) last:
-// only it acts, so F11 in a How to opened over the exercise panel toggles the
+// only it acts, so F11 in a How to opened over the Exercise page toggles the
 // How to, and Escape in a workout goes back to the plan.
 const listening: {current: KeyTarget & {desktop: boolean}}[] = [];
 
@@ -91,7 +96,7 @@ function onBigScreenKey(event: KeyboardEvent) {
   if (!current) return;
   if (event.key === 'F11' && !event.repeat) {
     // The big screen is only offered on desktop.
-    if (!current.desktop) return;
+    if (!current.desktop || current.fixed) return;
     event.preventDefault();
     current.setBig(!current.big);
   } else if (event.key === 'Escape' && (current.big || current.nested)) {
@@ -105,17 +110,6 @@ function onBigScreenKey(event: KeyboardEvent) {
     if (current.back) current.back();
     else current.setBig(false);
   }
-}
-
-/**
- * Goes back from the innermost screen opened inside a window (a workout, a log
- * review), as its Cancel and Escape do. False if there's none to go back from.
- */
-export function goBackFromNestedScreen(): boolean {
-  const current = listening.at(-1)?.current;
-  if (!current?.nested || !current.back) return false;
-  current.back();
-  return true;
 }
 
 /**

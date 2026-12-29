@@ -1,12 +1,9 @@
 'use client';
 
 import {useState} from 'react';
-import {Dumbbell} from 'lucide-react';
+import Link from 'next/link';
+import {Dumbbell, Plus} from 'lucide-react';
 import {DailyLogCard, useDailyLog} from '@/components/daily-log';
-import {
-  AddLogButton,
-  type PlannedExerciseStatus,
-} from '@/components/quick-log';
 import {GoalNotes} from '@/components/goal-notes';
 import {
   ExerciseLogFields,
@@ -37,8 +34,6 @@ type ExerciseLogProps = {
   today: string;
   /** Date of the first entry ever logged, if any. */
   firstDate?: string;
-  /** Today's plan, ticked off from the add dialog. */
-  plannedExercises?: PlannedExerciseStatus[];
 };
 
 export function ExerciseLog({
@@ -46,7 +41,6 @@ export function ExerciseLog({
   timeZone,
   today,
   firstDate,
-  plannedExercises,
 }: ExerciseLogProps) {
   const log = useDailyLog({
     endpoint: '/api/exercise',
@@ -72,13 +66,24 @@ export function ExerciseLog({
         }
         onEdit={setEditingEntry}
         action={
-          <AddLogButton
-            panel="exercise"
-            label="Add exercise"
-            plannedExercises={plannedExercises}
+          // Exercise is logged on the Exercise page, which only has today's.
+          <Button
+            asChild={log.isToday}
+            variant="outline"
+            size="icon"
+            aria-label="Add exercise"
+            title="Add exercise"
             disabled={!log.isToday}
-            onLogged={log.showTodayAndRefresh}
-          />
+            className="h-9 w-9 shrink-0"
+          >
+            {log.isToday ? (
+              <Link href="/exercise">
+                <Plus aria-hidden="true" />
+              </Link>
+            ) : (
+              <Plus aria-hidden="true" />
+            )}
+          </Button>
         }
       />
       <Dialog

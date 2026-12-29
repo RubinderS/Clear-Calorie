@@ -1,4 +1,4 @@
-import type {Locator, Page} from '@playwright/test';
+import type {Locator} from '@playwright/test';
 import {
   test,
   expect,
@@ -9,7 +9,8 @@ import {
 import {seedExerciseGoal, seedSavedExercise} from '../../fixtures/db';
 import {
   fillSets,
-  openQuickLog,
+  dialog,
+  openAddExtra,
   repeat,
   setMode,
 } from '../../fixtures/ui';
@@ -33,17 +34,10 @@ function form(scope: Locator) {
   };
 }
 
-async function openExercise(page: Page) {
-  await page.goto('/dashboard');
-  return openQuickLog(page, 'exercise');
-}
-
 test('EX-01/02 no plan: custom form with reps or time per set', async ({authedPage: page}) => {
-  const panel = await openExercise(page);
+  const panel = await openAddExtra(page);
   const f = form(panel);
   await expect(f.title).toBeVisible();
-  await expect(panel.getByRole('link', {name: 'View logs'})).toBeVisible();
-  await expect(panel.getByRole('button', {name: 'Log custom exercise'})).toHaveCount(0);
 
   await expect(panel.getByRole('button', {name: 'Time based'})).toHaveCount(0);
   await expect(f.setMode(1, 'reps')).toBeChecked();
@@ -63,7 +57,7 @@ test('EX-01/02 no plan: custom form with reps or time per set', async ({authedPa
 });
 
 test('EX-03 log a strength exercise', async ({authedPage: page}) => {
-  const f = form(await openExercise(page));
+  const f = form(await openAddExtra(page));
   await f.activity.fill('Bench press');
   await f.fillSets(repeat(5, 5), 60);
 
@@ -75,13 +69,17 @@ test('EX-03 log a strength exercise', async ({authedPage: page}) => {
     exerciseSets: repeat(5, 5).map((reps) => ({reps, weight: 60})),
   });
   expect((await sent.response())?.status()).toBe(201);
-  await expect(page.getByRole('dialog', {name: 'Log exercise'})).toBeHidden();
+  await expect(dialog(page, 'Add extra')).toBeHidden();
+  // Listed with what's done today, though it wasn't planned.
+  await expect(page.locator('[data-done-today]').getByRole('listitem')).toHaveText(
+    /^Bench press5 × 5 @ 60 · Extra$/,
+  );
 });
 
 test('EX-04/05 log a time exercise; blank weight is null', async ({
   authedPage: page,
 }) => {
-  let f = form(await openExercise(page));
+  let f = form(await openAddExtra(page));
   await f.activity.fill('Rowing');
   // Whole minutes, without seconds.
   await f.fillSets(['25']);
@@ -91,10 +89,9 @@ test('EX-04/05 log a time exercise; blank weight is null', async ({
     name: 'Rowing',
     exerciseSets: [{durationSec: 1500, weight: null}],
   });
-  // Reopening before the first save closes the dialog would be undone by that close.
-  await expect(page.getByRole('dialog', {name: 'Log exercise'})).toBeHidden();
+  await expect(dialog(page, 'Add extra')).toBeHidden();
 
-  f = form(await openQuickLog(page, 'exercise'));
+  f = form(await openAddExtra(page));
   await f.activity.fill('Push-ups');
   await f.fillSets(repeat(20, 3));
   request = nextApiRequest(page, '/api/exercise');
@@ -106,7 +103,7 @@ test('EX-04/05 log a time exercise; blank weight is null', async ({
 
 test('EX-06 browser limits on reps, times and required fields', async ({authedPage: page}) => {
   const calls = trackRequests(page, '/api/exercise');
-  const f = form(await openExercise(page));
+  const f = form(await openAddExtra(page));
   await f.activity.fill('Curls');
   await f.fillSets([101]);
   await f.submit.click();
@@ -129,7 +126,7 @@ test("EX-07 custom exercise can't duplicate today's plan", async ({
 }) => {
   await seedExerciseGoal(db, user.id, {name: 'Squats'});
   const calls = trackRequests(page, '/api/exercise');
-  const panel = await openExercise(page);
+  const panel = await openAddExtra(page);
   await panel.getByRole('button', {name: 'Log custom exercise'}).click();
 
   const f = form(panel);
@@ -161,7 +158,7 @@ test.describe('Saved exercises', () => {
   });
 
   test('EX-08 suggestions show details and fill the form', async ({authedPage: page}) => {
-    const f = form(await openExercise(page));
+    const f = form(await openAddExtra(page));
     await f.activity.focus();
     await expect(f.suggestions).toHaveText([
       /📌 Morning run\s*30 min/,
@@ -190,7 +187,7 @@ test.describe('Saved exercises', () => {
     user,
   }) => {
     await seedExerciseGoal(db, user.id, {name: 'hiking'});
-    const panel = await openExercise(page);
+    const panel = await openAddExtra(page);
     await panel.getByRole('button', {name: 'Log custom exercise'}).click();
     const f = form(panel);
     await f.activity.fill('ng');
@@ -198,7 +195,7 @@ test.describe('Saved exercises', () => {
   });
 
   test('EX-09 save a new exercise for later, pinned', async ({authedPage: page, db, user}) => {
-    const f = form(await openExercise(page));
+    const f = form(await openAddExtra(page));
     await f.activity.fill('Kettlebell swings');
     await f.fillSets(repeat(15, 4), 16);
     await f.save.check();
@@ -211,7 +208,7 @@ test.describe('Saved exercises', () => {
       exerciseSets: repeat(15, 4).map((reps) => ({reps, weight: 16})),
       isPinned: true,
     });
-    await expect(page.getByRole('dialog', {name: 'Log exercise'})).toBeHidden();
+    await expect(dialog(page, 'Add extra')).toBeHidden();
     expect(
       await db.savedExerciseItem.findFirst({where: {userId: user.id, name: 'Kettlebell swings'}}),
     ).toMatchObject({isPinned: true, sets: 4});
@@ -221,7 +218,7 @@ test.describe('Saved exercises', () => {
     authedPage: page,
   }) => {
     const logs = trackRequests(page, '/api/exercise');
-    const f = form(await openExercise(page));
+    const f = form(await openAddExtra(page));
     await f.activity.fill('Hiking');
     await f.fillSets(['60']);
     await f.save.check();
@@ -231,7 +228,7 @@ test.describe('Saved exercises', () => {
   });
 
   test('EX-09 removing a saved exercise', async ({authedPage: page, db, user}) => {
-    const f = form(await openExercise(page));
+    const f = form(await openAddExtra(page));
     await f.activity.fill('hik');
     const message = onNextDialog(page, 'accept');
     const request = nextApiRequest(page, '/api/saved-exercise', 'DELETE');
@@ -249,7 +246,7 @@ test('EX-10 server errors are shown', async ({authedPage: page}) => {
   await page.route('**/api/exercise', (route) =>
     route.fulfill({status: 500, json: {error: 'Failed to log exercise'}}),
   );
-  const panel = await openExercise(page);
+  const panel = await openAddExtra(page);
   const f = form(panel);
   await f.activity.fill('Swim');
   await f.fillSets(['20']);

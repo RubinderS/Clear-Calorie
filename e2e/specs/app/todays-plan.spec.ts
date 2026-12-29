@@ -2,12 +2,11 @@ import type {Page} from '@playwright/test';
 import {test, expect, nextApiRequest, trackRequests} from '../../fixtures/test';
 import {seedExerciseGoal} from '../../fixtures/db';
 import {todayIn, weekdayIn} from '../../fixtures/dates';
-import {card, exerciseProgress, logPlanned, logRow, openQuickLog} from '../../fixtures/ui';
+import {card, dialog, exerciseProgress, logPlanned, logRow, openExercisePage} from '../../fixtures/ui';
 
 async function openPlan(page: Page) {
-  await page.goto('/dashboard');
-  const panel = await openQuickLog(page, 'exercise');
-  return {panel, plan: card(panel, "Today's plan")};
+  const panel = await openExercisePage(page);
+  return {panel, plan: card(panel, 'To do')};
 }
 
 test.beforeEach(async ({db, user}) => {
@@ -29,8 +28,11 @@ test.beforeEach(async ({db, user}) => {
 
 test("TP-01/02 today's plan lists only today's goals", async ({authedPage: page}) => {
   const {panel, plan} = await openPlan(page);
-  await expect(plan.getByText('0 of 2 done')).toBeVisible();
-  await expect(plan.getByRole('link', {name: 'View logs'})).toBeVisible();
+  await expect(panel.getByText('0 of 2 done')).toBeVisible();
+  await expect(panel.getByRole('heading', {level: 1, name: "Today's plan"})).toBeVisible();
+  await expect(panel.getByRole('link', {name: 'View logs'})).toBeVisible();
+  // The next one to do stands out.
+  await expect(plan.locator('[aria-current=step]')).toContainText('Squats');
 
   const squats = plan.getByRole('listitem').filter({hasText: 'Squats'});
   await expect(squats).toContainText('3 × 10');
@@ -39,10 +41,10 @@ test("TP-01/02 today's plan lists only today's goals", async ({authedPage: page}
   await expect(plan.getByRole('listitem').filter({hasText: 'Jog'})).toContainText('20 min');
   await expect(plan.getByText('Tomorrow only')).toHaveCount(0);
 
-  // The custom form stays tucked away until asked for.
+  // Anything else is added in a pop-up.
   await expect(panel.getByRole('heading', {name: 'Add custom exercise'})).toHaveCount(0);
-  await panel.getByRole('button', {name: 'Log custom exercise'}).click();
-  await expect(panel.getByRole('heading', {name: 'Add custom exercise'})).toBeVisible();
+  await panel.getByRole('button', {name: 'Add extra'}).click();
+  await expect(dialog(page, 'Add extra').getByRole('heading', {name: 'Add custom exercise'})).toBeVisible();
 });
 
 test('TP-03/04 ticking logs the goal and updates progress', async ({
@@ -72,16 +74,17 @@ test('TP-03/04 ticking logs the goal and updates progress', async ({
     name: 'Squats',
   });
 
-  // Done goals drop out of the quick-log list.
-  await expect(plan.getByText('1 of 2 done')).toBeVisible();
+  // Done goals move out of the to-do list.
+  await expect(panel.getByText('1 of 2 done')).toBeVisible();
   await expect(plan.getByText('Squats')).toHaveCount(0);
-  await expect(exerciseProgress(page)).toHaveAttribute('aria-valuenow', '1');
+  await expect(plan.locator('[aria-current=step]')).toContainText('Jog');
 
   await logPlanned(panel, 'Jog');
   await card(panel, 'Jog').getByRole('button', {name: 'Done', exact: true}).click();
   await expect(plan.getByText('All planned exercises done.')).toBeVisible();
-  await expect(plan.getByText('2 of 2 done')).toBeVisible();
-  await panel.getByRole('button', {name: 'Close'}).click();
+  await expect(panel.getByText('2 of 2 done')).toBeVisible();
+  await page.locator('header nav').getByRole('link', {name: 'Dashboard'}).click();
+  await expect(page).toHaveURL('/dashboard');
   await expect(exerciseProgress(page)).toContainText('2/2');
 
   await page.goto('/logs?tab=exercise');
@@ -94,7 +97,7 @@ test('TP-03 each set can be corrected before it is saved', async ({
   db,
   user,
 }) => {
-  const {panel, plan} = await openPlan(page);
+  const {panel} = await openPlan(page);
   await logPlanned(panel, 'Squats');
   const review = card(panel, 'Squats');
   await review.getByLabel('Set 3 reps').fill('8');
@@ -120,7 +123,7 @@ test('TP-03 each set can be corrected before it is saved', async ({
     goalId: goal!.id,
     exerciseSets: sets,
   });
-  await expect(plan.getByText('1 of 2 done')).toBeVisible();
+  await expect(panel.getByText('1 of 2 done')).toBeVisible();
   await expect.poll(() =>
     db.exerciseLog.findFirst({
       where: {exerciseGoalId: goal!.id},
@@ -143,7 +146,7 @@ test('TP-03 cancelling the review logs nothing', async ({authedPage: page}) => {
   await logPlanned(panel, 'Jog');
   await card(panel, 'Jog').getByRole('button', {name: 'Cancel without logging'}).click();
   await expect(plan.getByRole('button', {name: 'Start Jog'})).toBeVisible();
-  await expect(plan.getByText('0 of 2 done')).toBeVisible();
+  await expect(panel.getByText('0 of 2 done')).toBeVisible();
   expect(logs).toEqual([]);
 });
 
@@ -155,7 +158,7 @@ test('TP-09 failed ticks show an error and stay unticked', async ({authedPage: p
   await logPlanned(panel, 'Jog');
   await card(panel, 'Jog').getByRole('button', {name: 'Done', exact: true}).click();
   await expect(plan.getByRole('alert')).toHaveText('Failed to log planned exercise');
-  await expect(plan.getByText('0 of 2 done')).toBeVisible();
+  await expect(panel.getByText('0 of 2 done')).toBeVisible();
   await expect(plan.getByRole('button', {name: 'Start Jog'})).toBeEnabled();
 });
 
@@ -173,7 +176,7 @@ test('TP-09 controls are disabled while a tick is saving', async ({authedPage: p
   // Other goals stay usable.
   await expect(plan.getByRole('button', {name: 'Start Squats'})).toBeEnabled();
   release();
-  await expect(plan.getByText('1 of 2 done')).toBeVisible();
+  await expect(panel.getByText('1 of 2 done')).toBeVisible();
 });
 
 test('TP-03 Start offers a workout or just logging it', async ({authedPage: page}) => {
@@ -195,10 +198,9 @@ test('TP-05 undo on a done exercise removes its log', async ({authedPage: page, 
   const {panel, plan} = await openPlan(page);
   await logPlanned(panel, 'Squats');
   await card(panel, 'Squats').getByRole('button', {name: 'Done', exact: true}).click();
-  await expect(plan.getByText('1 of 2 done')).toBeVisible();
+  await expect(panel.getByText('1 of 2 done')).toBeVisible();
 
-  // Done exercises are listed on the big screen, each with Undo.
-  await panel.getByRole('button', {name: 'Big screen'}).click();
+  // Done exercises are listed beside the plan, each with Undo.
   const done = panel.locator('[data-done-today]');
   const request = nextApiRequest(page, '/api/exercise-goals/log', 'DELETE');
   await done.getByRole('button', {name: 'Undo Squats'}).click();
@@ -216,24 +218,25 @@ test('TP-20 an optional exercise stands in for a planned one', async ({
   await seedExerciseGoal(db, user.id, {name: 'Rope', isOptional: true});
   const {panel, plan} = await openPlan(page);
   // Listed apart from the plan, and not owed.
-  await expect(plan.getByText('0 of 2 done')).toBeVisible();
+  await expect(panel.getByText('0 of 2 done')).toBeVisible();
   const optional = plan.getByRole('region', {name: 'Optional'});
   await expect(optional.getByRole('listitem')).toHaveText([/^Rope/]);
 
   await logPlanned(panel, 'Squats');
   await card(panel, 'Squats').getByRole('button', {name: 'Done', exact: true}).click();
-  await expect(plan.getByText('1 of 2 done')).toBeVisible();
+  await expect(panel.getByText('1 of 2 done')).toBeVisible();
 
   // Done instead of the jog, which can still be done as well.
   await logPlanned(panel, 'Rope');
   await card(panel, 'Rope').getByRole('button', {name: 'Done', exact: true}).click();
-  await expect(plan.getByText('2 of 2 done')).toBeVisible();
+  await expect(panel.getByText('2 of 2 done')).toBeVisible();
   await expect(optional).toHaveCount(0);
   await expect(plan.getByRole('button', {name: 'Start Jog'})).toBeVisible();
-  await expect(exerciseProgress(page)).toHaveAttribute('aria-valuenow', '2');
+  // With the plan made up, nothing is next.
+  await expect(plan.locator('[aria-current=step]')).toHaveCount(0);
 
   await logPlanned(panel, 'Jog');
   await card(panel, 'Jog').getByRole('button', {name: 'Done', exact: true}).click();
   await expect(plan.getByText('All planned exercises done.')).toBeVisible();
-  await expect(plan.getByText('2 of 2 done')).toBeVisible();
+  await expect(panel.getByText('2 of 2 done')).toBeVisible();
 });

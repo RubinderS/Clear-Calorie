@@ -41,7 +41,7 @@ export default async function DashboardLayout({
     {href: '/dashboard', label: 'Dashboard'},
     {href: '/logs', label: 'Logs'},
     {href: '/foods', label: 'Foods'},
-    {href: '/exercise-plan', label: 'Exercise Plan'},
+    {href: '/exercise', label: 'Exercise'},
     {href: '/profile', label: 'Profile'},
     ...(aiEnabled
       ? [
@@ -54,7 +54,7 @@ export default async function DashboardLayout({
   const content = (
     <>
       <TimezoneSync />
-      <header className="sticky top-0 z-50 border-b border-border/50 bg-background/70 backdrop-blur-xl">
+      <header className="group-has-data-log-review/page:invisible group-has-data-workout/page:invisible max-md:group-has-data-log-review/page:hidden max-md:group-has-data-workout/page:hidden sticky top-0 z-50 border-b border-border/50 bg-background/70 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
           <Link
             href="/dashboard"
@@ -87,8 +87,8 @@ export default async function DashboardLayout({
   );
 
   return aiEnabled ? (
-    <CoachProvider className="flex min-h-full flex-col">{content}</CoachProvider>
+    <CoachProvider className="group/page flex min-h-full flex-col">{content}</CoachProvider>
   ) : (
-    <div className="flex min-h-full flex-col">{content}</div>
+    <div className="group/page flex min-h-full flex-col">{content}</div>
   );
 }

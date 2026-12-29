@@ -2,7 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 import {test, expect, nextApiRequest, trackRequests} from '../../fixtures/test';
 import {daysAgoIn, noonDaysAgo} from '../../fixtures/dates';
 import {seedExercise, seedExerciseGoal} from '../../fixtures/db';
-import {card, logPlanned, openQuickLog} from '../../fixtures/ui';
+import {card, logPlanned, openExercisePage} from '../../fixtures/ui';
 
 /** Whether the element fills the window, as on the big screen. */
 async function fillsWindow(page: Page, locator: Locator) {
@@ -16,10 +16,9 @@ async function fitsWithoutScrolling(locator: Locator) {
   return locator.evaluate((el) => el.scrollHeight <= el.clientHeight + 1);
 }
 
-/** Opens the dashboard exercise dialog and starts the named planned goal. */
+/** Opens the Exercise page and starts the named planned goal. */
 async function startGoal(page: Page, name: string) {
-  await page.goto('/dashboard');
-  const panel = await openQuickLog(page, 'exercise');
+  const panel = await openExercisePage(page);
   await panel.getByRole('button', {name: `Start ${name}`}).click();
   const workout = card(panel, name);
   await expect(panel.locator('[data-workout]')).toBeVisible();
@@ -68,7 +67,7 @@ test('WO-01 strength setup screen', async ({authedPage: page, db, user}) => {
   await expect(workout.getByText('No notes yet.')).toBeVisible();
 
   await workout.getByRole('button', {name: 'Cancel'}).click();
-  await expect(card(panel, "Today's plan")).toBeVisible();
+  await expect(card(panel, 'To do')).toBeVisible();
 });
 
 test('WO-01 setup shows target weights and last time', async ({
@@ -132,8 +131,7 @@ test('WO-01 log review shows last time beside each set', async ({
       {position: 2, reps: 9, weight: 10},
     ],
   });
-  await page.goto('/dashboard');
-  const panel = await openQuickLog(page, 'exercise');
+  const panel = await openExercisePage(page);
   await logPlanned(panel, 'Bench');
   const review = card(panel, 'Bench');
   await expect(review.getByText('Check what you did, then log it')).toBeVisible();
@@ -151,8 +149,7 @@ test('WO-01 log review shows the areas a built-in exercise works', async ({
   user,
 }) => {
   await seedExerciseGoal(db, user.id, {name: 'Push-up', catalogId: 'push-up', sets: 2, reps: 10});
-  await page.goto('/dashboard');
-  const panel = await openQuickLog(page, 'exercise');
+  const panel = await openExercisePage(page);
   await logPlanned(panel, 'Push-up');
   const review = card(panel, 'Push-up');
   await expect(review.getByRole('group', {name: 'Areas worked'})).toHaveText(
@@ -248,11 +245,10 @@ test('WO-12 a built-in exercise animates in time with the workout', async ({
 }) => {
   await seedExerciseGoal(db, user.id, {name: 'Push-up', catalogId: 'push-up', sets: 2, reps: 10});
   // Today's plan shows its main area beside the name.
-  await page.goto('/dashboard');
-  const today = await openQuickLog(page, 'exercise');
+  const today = await openExercisePage(page);
   await expect(today.getByTitle('Main area worked')).toHaveText('Chest');
   // The plan is named after what it works, instead of "Today's plan".
-  await expect(card(today, 'Chest day')).toBeVisible();
+  await expect(today.getByRole('heading', {level: 1, name: 'Chest day'})).toBeVisible();
 
   const {workout} = await startGoal(page, 'Push-up');
   const c = controls(workout);
@@ -359,7 +355,7 @@ test('WO-04/05/06/07 a full strength workout', async ({authedPage: page, db, use
     ],
   });
 
-  const plan = card(panel, "Today's plan");
+  const plan = card(panel, 'To do');
   await expect(plan.getByText('All planned exercises done.')).toBeVisible();
   // The summary columns hold the set count and the top set.
   await expect.poll(() =>
@@ -399,9 +395,9 @@ test('WO-08 cancelling a workout logs nothing', async ({authedPage: page, db, us
   ).toBe(JSON.stringify({cues: 'tones', music: false}));
   await workout.getByRole('button', {name: 'Cancel without logging'}).click();
 
-  const plan = card(panel, "Today's plan");
+  const plan = card(panel, 'To do');
   await expect(plan.getByRole('button', {name: 'Start Dips'})).toBeVisible();
-  await expect(plan.getByText('0 of 1 done')).toBeVisible();
+  await expect(panel.getByText('0 of 1 done')).toBeVisible();
   expect(logs).toEqual([]);
 });
 
@@ -414,8 +410,7 @@ test('WO-09 timed workout counts down and logs', async ({authedPage: page, db, u
     sets: null,
     reps: null,
   });
-  await page.goto('/dashboard');
-  const panel = await openQuickLog(page, 'exercise');
+  const panel = await openExercisePage(page);
   await freezeClock(page);
   await panel.getByRole('button', {name: 'Start Rowing'}).click();
   const workout = card(panel, 'Rowing');
@@ -438,7 +433,7 @@ test('WO-09 timed workout counts down and logs', async ({authedPage: page, db, u
   const logged = nextApiRequest(page, '/api/exercise-goals/log');
   await workout.getByRole('button', {name: 'Done', exact: true}).click();
   expect((await logged).postDataJSON()).toEqual({goalId: goal.id});
-  await expect(card(panel, "Today's plan").getByText('All planned exercises done.')).toBeVisible();
+  await expect(card(panel, 'To do').getByText('All planned exercises done.')).toBeVisible();
 });
 
 test('WO-09 timed workout waits for the voice and can be cancelled', async ({
@@ -453,7 +448,7 @@ test('WO-09 timed workout waits for the voice and can be cancelled', async ({
   await workout.getByRole('button', {name: 'Start timer'}).click();
   await expect(workout.getByRole('status')).toHaveText('Loading voice…');
   await workout.getByRole('button', {name: 'Cancel'}).click();
-  await expect(card(panel, "Today's plan").getByRole('button', {name: 'Start Bike'})).toBeVisible();
+  await expect(card(panel, 'To do').getByRole('button', {name: 'Start Bike'})).toBeVisible();
 });
 
 test('WO-10 workout still starts when voice files fail', async ({authedPage: page, db, user}) => {
@@ -546,6 +541,14 @@ test('WO-13 a sequence runs its exercises in turn, with breaks that follow a cha
   // The setup lists each step and the breaks between them.
   await expect(workout.getByRole('table')).toContainText('Goblet squat');
   await expect(workout.getByText('Break 1 min')).toHaveCount(2);
+  // The ways to start sit above the steps, so a long sequence can't push them
+  // away; Cancel stays at the bottom.
+  const top = async (locator: Locator) => (await locator.boundingBox())!.y;
+  const table = await top(workout.getByRole('table'));
+  for (const name of ['Start 3 steps', 'Just log it']) {
+    expect(await top(workout.getByRole('button', {name, exact: true}))).toBeLessThan(table);
+  }
+  expect(await top(workout.getByRole('button', {name: 'Cancel', exact: true}))).toBeGreaterThan(table);
   // How to shows a built-in step's animation; the user's own have none.
   await expect(workout.getByRole('button', {name: 'How to do Skipping'})).toHaveCount(0);
   await expect(workout.getByRole('img', {name: 'Goblet squat'})).toHaveCount(0);
@@ -589,7 +592,8 @@ test('WO-13 a sequence runs its exercises in turn, with breaks that follow a cha
   await workout.getByRole('button', {name: 'Done', exact: true}).click();
   expect((await logged).postDataJSON()).toEqual({goalId: goal.id});
   // Named after what its built-in step works.
-  await expect(card(panel, 'Leg day').getByText('All planned exercises done.')).toBeVisible();
+  await expect(panel.getByRole('heading', {level: 1, name: 'Leg day'})).toBeVisible();
+  await expect(card(panel, 'To do').getByText('All planned exercises done.')).toBeVisible();
 
   // One log for the whole sequence, with each step's exercise.
   const log = await db.exerciseLog.findFirstOrThrow({
@@ -720,24 +724,15 @@ test('WO-17 a whole workout on the big screen, from the plan to the log', async 
   test.setTimeout(90_000);
   await seedExerciseGoal(db, user.id, {name: 'Push-up', catalogId: 'push-up', sets: 2, reps: 10});
   await seedExerciseGoal(db, user.id, {name: 'Squats', sets: 1, reps: 12});
-  await page.goto('/dashboard');
-  const panel = await openQuickLog(page, 'exercise');
-  const frame = panel.locator('[data-big-screen]');
+  const panel = await openExercisePage(page);
 
-  // The panel opens as usual; its button fills the window with to do and done side by side.
-  await expect(frame).toHaveCount(0);
-  await panel.getByRole('button', {name: 'Big screen'}).click();
-  await expect.poll(() => fillsWindow(page, frame)).toBe(true);
+  // Under the menu, with to do and done side by side.
+  const menu = page.locator('header nav');
+  await expect(menu).toBeVisible();
   const done = panel.locator('[data-done-today]');
   await expect(done.getByText('Nothing done yet.')).toBeVisible();
   await expect(panel.getByRole('button', {name: 'Start Push-up'})).toBeVisible();
   await expect(panel.getByRole('button', {name: 'Start Squats'})).toBeVisible();
-
-  // F11 toggles it.
-  await page.keyboard.press('F11');
-  await expect(frame).toHaveCount(0);
-  await page.keyboard.press('F11');
-  await expect(frame).toBeVisible();
 
   // The workout runs in it with every control of the regular screen.
   await panel.getByRole('button', {name: 'Start Push-up'}).click();
@@ -746,11 +741,11 @@ test('WO-17 a whole workout on the big screen, from the plan to the log', async 
   for (const control of [c.voice, c.music, c.tempo, c.slower, c.moreReps]) {
     await expect(control).toBeVisible();
   }
-  // Its only way out is the close button: there's no button back to the regular view.
-  await expect(frame.getByRole('button', {name: 'Close'})).toBeVisible();
-  await expect(workout.getByRole('button', {name: /big screen/i})).toHaveCount(0);
+  // An open exercise has the window to itself, the menu included.
+  await expect.poll(() => fillsWindow(page, panel)).toBe(true);
+  await expect(menu).toBeHidden();
   // Everything fits in the window, notes included, with nothing to scroll.
-  await expect.poll(() => fitsWithoutScrolling(frame)).toBe(true);
+  await expect.poll(() => fitsWithoutScrolling(panel)).toBe(true);
   await c.cuesOff.click();
   // The timer only moves when the test says, so no set ends on its own.
   await freezeClock(page);
@@ -759,60 +754,59 @@ test('WO-17 a whole workout on the big screen, from the plan to the log', async 
   for (const control of [c.timer, c.slower, c.moreReps, c.pause, c.next, c.music]) {
     await expect(control).toBeVisible();
   }
-  await expect.poll(() => fitsWithoutScrolling(frame)).toBe(true);
+  await expect.poll(() => fitsWithoutScrolling(panel)).toBe(true);
   await c.moreReps.click();
   await expect(c.detail).toHaveText('11 reps');
 
-  // Leaving it with F11 closes nothing, and the workout keeps going.
-  await page.keyboard.press('F11');
-  await expect(frame).toHaveCount(0);
-  await expect(c.step).toHaveText('Set 1 of 2');
-  await expect(c.detail).toHaveText('11 reps');
-  await workout.getByRole('button', {name: 'Big screen'}).click();
-  await expect(frame).toBeVisible();
-
-  // Finishing goes to the log, then back to the plan, all on the big screen.
+  // Finishing goes to the log, then back to the plan.
   await c.next.click();
   await expect(c.step).toHaveText('Rest');
   await c.next.click();
   await expect(c.step).toHaveText('Set 2 of 2');
   await c.next.click();
   const review = panel.locator('[data-log-review]');
-  await expect(frame.getByRole('button', {name: 'Close'})).toBeVisible();
   await review.getByRole('button', {name: 'Done'}).click();
   // The workout's over, so the page can run on its own clock again.
   await page.clock.resume();
   await expect(done.getByText('Push-up')).toBeVisible();
   await expect(panel.getByRole('button', {name: 'Start Push-up'})).toHaveCount(0);
-  await expect(frame).toBeVisible();
+  await expect(panel.getByRole('button', {name: 'Start Squats'})).toBeVisible();
 
-  // Logging one without a workout works from the big screen too.
+  // Logging one without a workout works too.
   await logPlanned(panel, 'Squats');
   await review.getByRole('button', {name: 'Done'}).click();
   await expect(done.getByText('Squats')).toBeVisible();
   await expect(panel.getByText('All planned exercises done.')).toBeVisible();
-  await expect(frame).toBeVisible();
 
-  // On the plan, one Escape leaves the big screen and closes the panel; then F11 is the browser's.
+  // The menu is back, and Escape does nothing on the plan.
+  await expect(menu).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(panel).toBeHidden();
+  await expect(page).toHaveURL('/exercise');
+  await expect(done).toBeVisible();
+});
+
+test("WO-17 F11 stays the browser's own full screen", async ({authedPage: page, db, user}) => {
+  await seedExerciseGoal(db, user.id, {name: 'Push-up', catalogId: 'push-up', sets: 2, reps: 10});
+  const panel = await openExercisePage(page);
   await page.evaluate(() =>
     window.addEventListener('keydown', (event) => {
       if (event.key === 'F11') document.body.dataset.f11 = String(event.defaultPrevented);
     }),
   );
-  await expect
-    .poll(async () => {
-      await page.keyboard.press('F11');
-      return page.evaluate(() => document.body.dataset.f11);
-    })
-    .toBe('false');
+  const prevented = async () => {
+    await page.evaluate(() => delete document.body.dataset.f11);
+    await page.keyboard.press('F11');
+    return page.evaluate(() => document.body.dataset.f11);
+  };
+  expect(await prevented()).toBe('false');
+  await panel.getByRole('button', {name: 'Start Push-up'}).click();
+  await expect(panel.locator('[data-workout]')).toBeVisible();
+  expect(await prevented()).toBe('false');
 });
 
 test('WO-17 How to has the big screen too', async ({authedPage: page, db, user}) => {
   await seedExerciseGoal(db, user.id, {name: 'Push-up', catalogId: 'push-up', sets: 2, reps: 10});
-  await page.goto('/dashboard');
-  const panel = await openQuickLog(page, 'exercise');
+  const panel = await openExercisePage(page);
   await panel.getByRole('button', {name: 'How to do Push-up'}).click();
   const howTo = page.getByRole('dialog', {name: 'How to do Push-up'});
   await howTo.getByRole('button', {name: 'Big screen'}).click();
@@ -826,39 +820,41 @@ test('WO-17 How to has the big screen too', async ({authedPage: page, db, user})
   await page.keyboard.press('Escape');
   await expect.poll(() => fillsWindow(page, howTo)).toBe(false);
   await expect(howTo).toBeVisible();
-  // F11 goes to the How to, not the panel behind it.
+  // F11 toggles the How to's.
   await page.keyboard.press('F11');
   await expect.poll(() => fillsWindow(page, howTo)).toBe(true);
   await page.keyboard.press('F11');
   await expect.poll(() => fillsWindow(page, howTo)).toBe(false);
-  await expect(panel.locator('[data-big-screen]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(howTo).toBeHidden();
   await expect(panel).toBeVisible();
 });
 
-test('WO-17 phones keep the regular view @mobile', async ({authedPage: page, db, user}) => {
-  await seedExerciseGoal(db, user.id, {name: 'Push-up', catalogId: 'push-up', sets: 2, reps: 10});
-  const {panel, workout} = await startGoal(page, 'Push-up');
-  await expect(workout.getByRole('button', {name: 'Start 2 sets'})).toBeVisible();
-  await expect(panel.getByRole('button', {name: 'Big screen'})).toBeHidden();
-  await expect(panel.locator('[data-big-screen]')).toHaveCount(0);
-});
-
-test('WO-17 Start keeps the regular view until the big screen is asked for', async ({
+test('WO-17 phones get the same page in the normal view @mobile', async ({
   authedPage: page,
   db,
   user,
 }) => {
   await seedExerciseGoal(db, user.id, {name: 'Push-up', catalogId: 'push-up', sets: 2, reps: 10});
-  const {panel, workout} = await startGoal(page, 'Push-up');
-  await expect(workout.getByRole('button', {name: 'Start 2 sets'})).toBeVisible();
-  await expect(panel.locator('[data-big-screen]')).toHaveCount(0);
-  await workout.getByRole('button', {name: 'Big screen'}).click();
-  await expect(panel.locator('[data-big-screen]')).toBeVisible();
+  const panel = await openExercisePage(page);
+  await expect(page.locator('header').getByText('Workout', {exact: true})).toBeVisible();
+  await expect(panel).not.toHaveAttribute('data-big-screen');
+  // Done only shows once something is, and can be undone here too.
+  const done = panel.locator('[data-done-today]');
+  await expect(done).toBeHidden();
+  // An open exercise has the screen to itself, with nothing floating over its buttons.
+  await panel.getByRole('button', {name: 'Start Push-up'}).click();
+  await expect(panel.getByRole('button', {name: 'Start 2 sets'})).toBeInViewport({ratio: 1});
+  await expect(page.getByRole('button', {name: 'Timer', exact: true})).toBeHidden();
+  await expect(page.locator('header')).toBeHidden();
+  await panel.getByRole('button', {name: 'Cancel', exact: true}).click();
+  await expect(page.locator('header')).toBeVisible();
+  await logPlanned(panel, 'Push-up');
+  await panel.getByRole('button', {name: 'Done', exact: true}).click();
+  await expect(done.getByRole('button', {name: 'Undo Push-up'})).toBeVisible();
 });
 
-test('WO-17 Escape off the big screen closes the exercise, not the plan', async ({
+test('WO-17 Escape closes the exercise, back to the plan', async ({
   authedPage: page,
   db,
   user,
@@ -868,23 +864,4 @@ test('WO-17 Escape off the big screen closes the exercise, not the plan', async 
   await page.keyboard.press('Escape');
   await expect(panel.locator('[data-workout]')).toHaveCount(0);
   await expect(panel.getByRole('button', {name: 'Start Push-up'})).toBeVisible();
-  // From the plan, Escape closes the panel as usual.
-  await page.keyboard.press('Escape');
-  await expect(panel).toBeHidden();
-});
-
-test('WO-17 the big screen close button closes the whole panel, mid-workout too', async ({
-  authedPage: page,
-  db,
-  user,
-}) => {
-  await seedExerciseGoal(db, user.id, {name: 'Push-up', catalogId: 'push-up', sets: 2, reps: 10});
-  const {panel, workout} = await startGoal(page, 'Push-up');
-  await workout.getByRole('button', {name: 'Big screen'}).click();
-  const frame = panel.locator('[data-big-screen]');
-  await expect(frame).toBeVisible();
-  // The dialog's own close button, covered by the big screen, is hidden for this one.
-  await expect(panel.getByRole('button', {name: 'Close'})).toHaveCount(1);
-  await frame.getByRole('button', {name: 'Close'}).click();
-  await expect(panel).toBeHidden();
 });

@@ -24,7 +24,6 @@ import {
 import {ExerciseAnimation, ExerciseAreas} from '@/components/exercise-animation';
 import {GoalNotes} from '@/components/goal-notes';
 import {
-  BigScreenToggle,
   useBigScreen,
   useBigScreenBack,
 } from '@/components/workout-big-screen';
@@ -474,7 +473,8 @@ function LoadingVoice({onCancel}: {onCancel: () => void}) {
 
 /**
  * A setup screen's two ways on: its Start button, and logging the exercise as
- * done without a workout. Side by side on desktop, stacked on phones.
+ * done without a workout. Above the sets, so a long list never pushes them out
+ * of view. Side by side on desktop, stacked on phones.
  */
 function SetupActions({
   onLogOnly,
@@ -499,11 +499,9 @@ function SetupActions({
   );
 }
 
-/** Cancel, with the big screen toggle beside it on desktop. */
 function CancelRow({label, onCancel}: {label: string; onCancel: () => void}) {
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2">
-      <BigScreenToggle />
+    <div className="flex justify-center">
       <Button variant="ghost" size="sm" onClick={onCancel}>
         <X />
         {label}
@@ -619,13 +617,13 @@ function TimedSetup({
           onMusicToggle={() => setPrefs({...prefs, music: !prefs.music})}
           hideCues={calm}
         />
-        <SetPlanTable target={planned} lastTime={goal.lastTimeSets} />
         <SetupActions onLogOnly={onLogOnly}>
           <Button className="h-12 w-full" onClick={start}>
             <Play />
             Start timer
           </Button>
         </SetupActions>
+        <SetPlanTable target={planned} lastTime={goal.lastTimeSets} />
         <CancelRow label="Cancel" onCancel={onCancel} />
       </div>
     </WithAnimation>
@@ -713,14 +711,14 @@ function StrengthSetup({
             {sidesNote(goalSides(goal))}
           </p>
         )}
-        {/* Weight is changed when logging, so here it is only shown. */}
-        <SetPlanTable target={planned} lastTime={goal.lastTimeSets} />
         <SetupActions onLogOnly={onLogOnly}>
           <Button className="h-12 w-full" onClick={start}>
             <Play />
             Start {planned.length} {planned.length === 1 ? 'set' : 'sets'}
           </Button>
         </SetupActions>
+        {/* Weight is changed when logging, so here it is only shown. */}
+        <SetPlanTable target={planned} lastTime={goal.lastTimeSets} />
         <CancelRow label="Cancel" onCancel={onCancel} />
       </div>
     </WithAnimation>
@@ -819,12 +817,6 @@ function SequenceSetup({
           music={prefs.music}
           onMusicToggle={() => setPrefs({...prefs, music: !prefs.music})}
         />
-        <SequencePlanTable
-          steps={steps}
-          lastTime={goal.lastTimeSets}
-          shown={shown}
-          onShow={setShown}
-        />
         <SetupActions onLogOnly={onLogOnly}>
           <Button
             className="h-12 w-full"
@@ -835,6 +827,12 @@ function SequenceSetup({
             Start {steps.length} {steps.length === 1 ? 'step' : 'steps'}
           </Button>
         </SetupActions>
+        <SequencePlanTable
+          steps={steps}
+          lastTime={goal.lastTimeSets}
+          shown={shown}
+          onShow={setShown}
+        />
         <CancelRow label="Cancel" onCancel={onCancel} />
       </div>
     </WithAnimation>

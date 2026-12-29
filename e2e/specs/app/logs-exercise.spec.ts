@@ -215,7 +215,7 @@ test('EL-05 deleting a planned entry unticks it', async ({authedPage: page, db, 
   await expect(exerciseProgress(page)).toHaveAttribute('aria-valuemax', '1');
 });
 
-test('EL-07 the plus button ticks the plan and logs custom exercise', async ({
+test('EL-07 the plus button opens the workout, to tick the plan and add extras', async ({
   authedPage: page,
   db,
   user,
@@ -229,19 +229,21 @@ test('EL-07 the plus button ticks the plan and logs custom exercise', async ({
   });
   await page.goto('/logs?tab=exercise');
 
-  await card(page, "Today's workouts").getByRole('button', {name: 'Add exercise'}).click();
-  const panel = dialog(page, 'Log exercise');
-  await expect(panel.getByRole('link', {name: 'View logs'})).toHaveCount(0);
+  await card(page, "Today's workouts").getByRole('link', {name: 'Add exercise'}).click();
+  await expect(page).toHaveURL('/exercise');
+  const panel = page.locator('[data-exercise-page]');
   await logPlanned(panel, 'Plank');
   await card(panel, 'Plank').getByRole('button', {name: 'Done', exact: true}).click();
   await expect(panel.getByText('All planned exercises done.')).toBeVisible();
-  // The list behind the dialog picks up the ticked goal straight away.
-  await expect(logRow(page, 'Plank')).toContainText('Planned');
 
-  await panel.getByRole('button', {name: 'Log custom exercise'}).click();
-  await panel.getByLabel('Activity').fill('Run');
-  await fillSets(panel, ['30']);
-  await panel.getByRole('button', {name: 'Log exercise'}).click();
-  await expect(panel).toBeHidden();
+  await panel.getByRole('button', {name: 'Add extra'}).click();
+  const popUp = dialog(page, 'Add extra');
+  await popUp.getByLabel('Activity').fill('Run');
+  await fillSets(popUp, ['30']);
+  await popUp.getByRole('button', {name: 'Log exercise'}).click();
+  await expect(popUp).toBeHidden();
+
+  await panel.getByRole('link', {name: 'View logs'}).click();
+  await expect(logRow(page, 'Plank')).toContainText('Planned');
   await expect(logRow(page, 'Run')).toContainText('30 min');
 });

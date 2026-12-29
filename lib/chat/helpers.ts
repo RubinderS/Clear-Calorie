@@ -143,7 +143,7 @@ const PAGE_DESCRIPTIONS: Record<string, string> = {
   '/dashboard': "the dashboard, showing today's food, exercise, weight and progress",
   '/logs': 'the logs page, with food, exercise and body measurement history',
   '/foods': 'the foods page, with their saved foods and nutrition per 100 g or per serve',
-  '/exercise-plan': 'the exercise plan page, with weekly planned exercises',
+  '/exercise': "the exercise page, where they do and log today's exercises and edit their weekly plan",
   '/profile': 'the profile page, with body stats, maintenance calories, daily calorie and macro goals, health notes and food preferences',
   '/reports': 'the weekly reports page',
 };

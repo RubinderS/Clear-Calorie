@@ -1,7 +1,6 @@
 'use client';
 
 import {useEffect, useState} from 'react';
-import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {Check, Play, Undo2, X} from 'lucide-react';
 import {
@@ -31,21 +30,25 @@ import {
 } from '@/components/ui/card';
 import {WorkoutSession, type WorkoutResult} from '@/components/workout-session';
 import {
-  BigScreenToggle,
+  useBigScreen,
   useBigScreenBack,
-  useBigScreenState,
 } from '@/components/workout-big-screen';
 import {loadWorkoutVoice, unlockAudio} from '@/lib/workout-sound';
-import {dayFocus} from '@/lib/day-focus';
 import {exerciseCatalog} from '@/lib/exercise-catalog';
+import {cn} from '@/lib/utils';
 import {
   formatExerciseDetail,
-  goalCatalogIds,
   isSequence,
   planProgress,
   setsOf,
   type ExerciseSet,
 } from '@/lib/exercise';
+
+/** Something logged today that isn't in today's plan. */
+export type ExtraExercise = Parameters<typeof formatExerciseDetail>[0] & {
+  id: string;
+  name: string;
+};
 
 export type PlannedExercise = {
   id: string;
@@ -80,6 +83,14 @@ export function usePlannedExerciseToggle(initialCompletedIds: string[]) {
   const [completedIds, setCompletedIds] = useState<Set<string>>(
     () => new Set(initialCompletedIds),
   );
+  // The page stays open, so follow what the server says is done when it
+  // changes, e.g. the plan after a day swap.
+  const serverKey = initialCompletedIds.join();
+  const [prevServerKey, setPrevServerKey] = useState(serverKey);
+  if (serverKey !== prevServerKey) {
+    setPrevServerKey(serverKey);
+    setCompletedIds(new Set(initialCompletedIds));
+  }
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -113,7 +124,7 @@ export function usePlannedExerciseToggle(initialCompletedIds: string[]) {
       if (response.ok || (!checked && response.status === 404)) {
         markCompleted(goal.id, checked);
         router.refresh();
-        return true;
+        return;
       }
       const payload = await response.json().catch(() => null);
       setError(payload?.error ?? `Failed to update "${goal.name}"`);
@@ -122,14 +133,15 @@ export function usePlannedExerciseToggle(initialCompletedIds: string[]) {
     } finally {
       setPendingId(null);
     }
-    return false;
   }
 
-  return {completedIds, pendingId, error, markCompleted, toggle};
+  return {completedIds, pendingId, error, toggle};
 }
 
 type TodaysExercisePlanProps = {
   goals: PlannedExercise[];
+  /** Logged today besides the plan, listed as done. */
+  extras: ExtraExercise[];
   completedIds: ReadonlySet<string>;
   pendingId: string | null;
   error: string | null;
@@ -138,19 +150,19 @@ type TodaysExercisePlanProps = {
     checked: boolean,
     details?: LogDetails,
   ) => void;
-  hideCompleted?: boolean;
-  /** Shown under the title, e.g. a link to past logs. */
-  headerAction?: React.ReactNode;
+  /** Opens the weekly plan. */
+  onEditPlan: () => void;
 };
 
+/** What's left to do and what's done, or the workout or log review open over them. */
 export function TodaysExercisePlan({
   goals,
+  extras,
   completedIds,
   pendingId,
   error,
   onToggle,
-  hideCompleted = false,
-  headerAction,
+  onEditPlan,
 }: TodaysExercisePlanProps) {
   const [workout, setWorkout] = useState<{
     goal: PlannedExercise;
@@ -162,27 +174,28 @@ export function TodaysExercisePlan({
     goal: PlannedExercise;
     result?: WorkoutResult;
   } | null>(null);
-  // The window this is in may fill the screen (see workout-big-screen).
-  const bigScreen = useBigScreenState();
-  const big = bigScreen?.big ?? false;
-  // On the big screen, Escape in a log review goes back to the plan; the
+  const big = useBigScreen();
+  // Escape in a log review goes back to the plan; the
   // workout's own screens handle it while one is running.
   useBigScreenBack(review !== null && workout === null, () => setReview(null));
+  // An exercise opens from the top, however far down the list it was.
+  const open = workout !== null || review !== null;
+  useEffect(() => {
+    if (open) window.scrollTo(0, 0);
+  }, [open]);
   const hasGoals = goals.length > 0;
   // Workouts wait for the voice before starting, so get it loading early.
   useEffect(() => {
     if (hasGoals) void loadWorkoutVoice();
   }, [hasGoals]);
   const progress = planProgress(goals, (goal) => completedIds.has(goal.id));
-  const focus = dayFocus(goals.filter((goal) => !goal.isOptional).map(goalCatalogIds));
-  // On the big screen, done exercises get their own column instead of hiding.
-  const split = big && hideCompleted;
-  const visibleGoals = hideCompleted
-    ? goals.filter((goal) => !completedIds.has(goal.id))
-    : goals;
+  const visibleGoals = goals.filter((goal) => !completedIds.has(goal.id));
   const plannedGoals = visibleGoals.filter((goal) => !goal.isOptional);
   const optionalGoals = visibleGoals.filter((goal) => goal.isOptional);
   const doneGoals = goals.filter((goal) => completedIds.has(goal.id));
+  const nothingDone = doneGoals.length + extras.length === 0;
+  // Nothing's next once optional exercises have made up the plan.
+  const nextId = progress.done < progress.total ? plannedGoals[0]?.id : undefined;
 
   if (workout) {
     // The goal with any notes saved during the workout.
@@ -194,7 +207,7 @@ export function TodaysExercisePlan({
       // On the big screen it fills the window, with room for the dock in its corner.
       <Card data-workout className={big ? `flex-1 ${DOCK_STRIP}` : undefined}>
         {/* Less padding on phones, so the whole workout fits on screen. */}
-        <CardHeader className="pr-14 max-md:p-4 max-md:pr-14">
+        <CardHeader className="max-md:p-4">
           <CardTitle className="truncate">{workout.goal.name}</CardTitle>
         </CardHeader>
         <CardContent className="max-md:px-4 max-md:pb-4">
@@ -222,7 +235,7 @@ export function TodaysExercisePlan({
     const entry = exerciseCatalog.get(review.goal.catalogId);
     return (
       <Card data-log-review className={big ? `flex-1 ${DOCK_STRIP}` : undefined}>
-        <CardHeader className="pr-14">
+        <CardHeader>
           <CardTitle className="truncate">{review.goal.name}</CardTitle>
           <CardDescription>Check what you did, then log it</CardDescription>
         </CardHeader>
@@ -262,7 +275,6 @@ export function TodaysExercisePlan({
   }
 
   function startWorkout(goal: PlannedExercise) {
-    // The view stays as it is: only the Big screen button or F11 changes it.
     // Every exercise opens a setup screen, whose Start makes the sound;
     // unlocking audio in this tap too keeps iOS happy.
     unlockAudio();
@@ -271,10 +283,17 @@ export function TodaysExercisePlan({
 
   function goalRow(goal: PlannedExercise) {
     const checked = completedIds.has(goal.id);
+    const next = goal.id === nextId;
     return (
       <li
         key={goal.id}
-        className="flex items-center rounded-xl border border-border/50 bg-muted/30 transition-colors hover:bg-muted/50"
+        aria-current={next ? 'step' : undefined}
+        className={cn(
+          'flex items-center rounded-xl border transition-colors',
+          next
+            ? 'border-primary/60 bg-primary/10'
+            : 'border-border/50 bg-muted/30 hover:bg-muted/50',
+        )}
       >
         {/* Start opens a setup screen with a guided workout or just logging
             it, so there's one way in; done rows have Undo instead. */}
@@ -326,7 +345,7 @@ export function TodaysExercisePlan({
         ) : (
           <Button
             type="button"
-            variant="outline"
+            variant={next ? 'default' : 'outline'}
             size="sm"
             className="mr-3"
             aria-label={`Start ${goal.name}`}
@@ -341,82 +360,88 @@ export function TodaysExercisePlan({
     );
   }
 
-  const plan = (
-    <Card>
-      <CardHeader className="pr-14">
-        <CardTitle>{focus ?? "Today's plan"}</CardTitle>
-        {progress.total > 0 && (
-          <CardDescription>
-            {progress.done} of {progress.total} done
-          </CardDescription>
-        )}
-        {/* Centred together: the logs link otherwise sits at the top. */}
-        <div className="flex flex-wrap items-center gap-x-2 [&>*]:self-center">
-          {headerAction}
-          <BigScreenToggle />
-        </div>
-      </CardHeader>
-      <CardContent>
-        {progress.total === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Nothing planned for today.{' '}
-            <Link
-              href="/exercise-plan"
-              className="text-primary hover:underline"
-            >
-              Plan your exercises
-            </Link>
-          </p>
-        ) : plannedGoals.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            All planned exercises done.
-          </p>
-        ) : (
-          <ul className="space-y-2">{plannedGoals.map(goalRow)}</ul>
-        )}
-        {optionalGoals.length > 0 && (
-          <section aria-labelledby="optional-exercises" className="mt-4 space-y-2">
-            <div>
-              <h3 id="optional-exercises" className="text-sm font-semibold">
-                Optional
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                {progress.total > 0
-                  ? 'Do one instead of a planned exercise, or as an extra'
-                  : 'If you feel like doing something'}
-              </p>
-            </div>
-            <ul className="space-y-2">{optionalGoals.map(goalRow)}</ul>
-          </section>
-        )}
-        <DaySwapControl className="mt-3" />
-        {error && (
-          <p role="alert" className="mt-3 text-sm text-red-500">
-            {error}
-          </p>
-        )}
-      </CardContent>
-    </Card>
-  );
-  if (!split) return plan;
-
-  // Two columns, so a workout can be followed through without leaving the big screen.
   return (
-    <div className="grid grid-cols-2 items-start gap-6">
-      {plan}
-      <Card data-done-today>
-        <CardHeader>
-          <CardTitle>Done today</CardTitle>
-          <CardDescription>Undo one to log it again</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {doneGoals.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nothing done yet.</p>
-          ) : (
-            <ul className="space-y-2">{doneGoals.map(goalRow)}</ul>
-          )}
-        </CardContent>
-      </Card>
+    // Beside each other where there's room, so a workout can be followed through.
+    <div className="@container">
+      <div className="grid items-start gap-6 @3xl:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>To do</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {progress.total === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Nothing planned for today.{' '}
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto p-0"
+                  onClick={onEditPlan}
+                >
+                  Plan your exercises
+                </Button>
+              </p>
+            ) : plannedGoals.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                All planned exercises done.
+              </p>
+            ) : (
+              <ul className="space-y-2">{plannedGoals.map(goalRow)}</ul>
+            )}
+            {optionalGoals.length > 0 && (
+              <section aria-labelledby="optional-exercises" className="mt-4 space-y-2">
+                <div>
+                  <h3 id="optional-exercises" className="text-sm font-semibold">
+                    Optional
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {progress.total > 0
+                      ? 'Do one instead of a planned exercise, or as an extra'
+                      : 'If you feel like doing something'}
+                  </p>
+                </div>
+                <ul className="space-y-2">{optionalGoals.map(goalRow)}</ul>
+              </section>
+            )}
+            <DaySwapControl className="mt-3" />
+            {error && (
+              <p role="alert" className="mt-3 text-sm text-red-500">
+                {error}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+        <Card data-done-today className={nothingDone ? 'max-md:hidden' : undefined}>
+          <CardHeader>
+            <CardTitle>Done today</CardTitle>
+            {doneGoals.length > 0 && (
+              <CardDescription>Undo one to log it again</CardDescription>
+            )}
+          </CardHeader>
+          <CardContent>
+            {nothingDone ? (
+              <p className="text-sm text-muted-foreground">Nothing done yet.</p>
+            ) : (
+              <ul className="space-y-2">
+                {doneGoals.map(goalRow)}
+                {extras.map((extra) => (
+                  <li
+                    key={extra.id}
+                    className="rounded-xl border border-border/50 bg-muted/30 p-3"
+                  >
+                    <span className="block wrap-break-word font-medium text-muted-foreground line-through">
+                      {extra.name}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {formatExerciseDetail(extra)} · Extra
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
@@ -495,9 +520,7 @@ function LogReview({
         <Check />
         Done
       </Button>
-      {/* As in a workout: the big screen toggle beside cancel. */}
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        <BigScreenToggle />
+      <div className="flex justify-center">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
           <X />
           Cancel without logging

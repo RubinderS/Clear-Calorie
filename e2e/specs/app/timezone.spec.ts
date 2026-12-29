@@ -2,7 +2,7 @@ import {test, expect} from '../../fixtures/test';
 import {signInOrThrow} from '../../fixtures/auth';
 import {seedExerciseGoal, seedFood} from '../../fixtures/db';
 import {daysAgoIn, instantAt, shiftDate, todayIn, weekdayIn} from '../../fixtures/dates';
-import {calorieSummary, card, logPlanned, logRow, openQuickLog} from '../../fixtures/ui';
+import {calorieSummary, card, logPlanned, logRow, openExercisePage} from '../../fixtures/ui';
 
 // UTC+14 and UTC-11: 25 hours apart, so their calendar dates never match.
 const KIRITIMATI = 'Pacific/Kiritimati';
@@ -110,8 +110,7 @@ test.describe('TZ-03 pages in Kiritimati', () => {
       name: 'Island swim',
       days: [weekdayIn(KIRITIMATI)],
     });
-    await page.goto('/dashboard');
-    const panel = await openQuickLog(page, 'exercise');
+    const panel = await openExercisePage(page);
     const response = page.waitForResponse('**/api/exercise-goals/log');
     await logPlanned(panel, 'Island swim');
     await card(panel, 'Island swim').getByRole('button', {name: 'Done', exact: true}).click();
@@ -131,10 +130,8 @@ test.describe('TZ-04 the same plan in Pago Pago', () => {
     user,
   }) => {
     await seedExerciseGoal(db, user.id, {name: 'Island swim', days: [weekdayIn(KIRITIMATI)]});
-    await page.goto('/dashboard');
-    const panel = await openQuickLog(page, 'exercise');
-    // Nothing planned here today, so the custom form shows directly.
-    await expect(panel.getByRole('heading', {name: 'Add custom exercise'})).toBeVisible();
+    const panel = await openExercisePage(page);
+    await expect(panel.getByText('Nothing planned for today.')).toBeVisible();
     await expect(panel.getByText('Island swim')).toHaveCount(0);
   });
 });

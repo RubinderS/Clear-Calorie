@@ -259,7 +259,6 @@ export default async function DashboardPage() {
       <QuickLog
         aiEnabled={isAiEnabled()}
         bodyMetrics={bodyMetrics}
-        plannedExercises={todaysExerciseGoals}
       />
 
       <div className="grid gap-6 lg:grid-cols-2">

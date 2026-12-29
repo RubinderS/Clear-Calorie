@@ -55,7 +55,7 @@ export function dialog(page: Page, label: string) {
   return page.getByRole('dialog', {name: label});
 }
 
-export type QuickLogPanel = 'food' | 'exercise' | 'body';
+export type QuickLogPanel = 'food' | 'body';
 
 /** Opens a dashboard quick-log dialog. The page must be on /dashboard. */
 export async function openQuickLog(page: Page, panel: QuickLogPanel) {
@@ -63,6 +63,23 @@ export async function openQuickLog(page: Page, panel: QuickLogPanel) {
   const panelDialog = dialog(page, `Log ${panel}`);
   await panelDialog.waitFor();
   return panelDialog;
+}
+
+/** Opens the Exercise page, where exercise is logged. */
+export async function openExercisePage(page: Page) {
+  await page.goto('/exercise');
+  const main = page.locator('[data-exercise-page]');
+  await main.waitFor();
+  return main;
+}
+
+/** The Exercise page's pop-up for something that isn't in the plan. */
+export async function openAddExtra(page: Page) {
+  const main = await openExercisePage(page);
+  await main.getByRole('button', {name: 'Add extra'}).click();
+  const popUp = dialog(page, 'Add extra');
+  await popUp.waitFor();
+  return popUp;
 }
 
 function summaryBlock(page: Page, label: string | RegExp) {

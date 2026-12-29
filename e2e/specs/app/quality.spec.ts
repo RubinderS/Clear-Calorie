@@ -19,7 +19,7 @@ const APP_PAGES = [
   '/logs?tab=exercise',
   '/logs?tab=body',
   '/foods',
-  '/exercise-plan',
+  '/exercise',
   '/profile',
 ];
 
@@ -105,7 +105,7 @@ test.describe('Q-02 accessibility (axe, WCAG 2.1 AA)', () => {
   test('dialogs', async ({authedPage: page, db, user}) => {
     await seedEverything({db, user});
     await page.goto('/dashboard');
-    for (const panel of ['food', 'exercise', 'body'] as const) {
+    for (const panel of ['food', 'body'] as const) {
       await openQuickLog(page, panel);
       expect(await seriousViolations(page, {include: 'dialog[open]'}), panel).toEqual([]);
       await page.keyboard.press('Escape');
@@ -113,7 +113,11 @@ test.describe('Q-02 accessibility (axe, WCAG 2.1 AA)', () => {
     await page.goto('/foods');
     await page.getByRole('button', {name: 'Add food'}).click();
     expect(await seriousViolations(page, {include: 'dialog[open]'}), 'add food').toEqual([]);
-    await page.goto('/exercise-plan');
+    await page.goto('/exercise');
+    await page.getByRole('button', {name: 'Add extra'}).click();
+    expect(await seriousViolations(page, {include: 'dialog[open]'}), 'extra').toEqual([]);
+    await page.goto('/exercise?plan');
+    expect(await seriousViolations(page, {include: 'dialog[open]'}), 'plan').toEqual([]);
     await page.getByRole('button', {name: 'Add exercise'}).click();
     expect(await seriousViolations(page, {include: 'dialog[open]'}), 'add goal').toEqual([]);
   });
@@ -134,7 +138,7 @@ test('Q-02b brand green meets WCAG AA contrast', async ({authedPage: page}) => {
 
 test('Q-03 dialogs take focus and are labelled', async ({authedPage: page}) => {
   await page.goto('/dashboard');
-  for (const panel of ['food', 'exercise', 'body'] as const) {
+  for (const panel of ['food', 'body'] as const) {
     const panelDialog = await openQuickLog(page, panel);
     await expect(panelDialog).toBeFocused();
     await expect(panelDialog).toHaveAttribute('aria-label', `Log ${panel}`);

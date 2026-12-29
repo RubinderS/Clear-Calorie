@@ -1,7 +1,7 @@
 import {test, expect} from '../../fixtures/test';
 import {seedExerciseGoal} from '../../fixtures/db';
 import {weekdayIn} from '../../fixtures/dates';
-import {card, openQuickLog} from '../../fixtures/ui';
+import {card, openExercisePage} from '../../fixtures/ui';
 
 const today = weekdayIn();
 const tomorrow = (today + 1) % 7;
@@ -17,9 +17,8 @@ test("DS-01 today's workout can be swapped with tomorrow's and undone", async ({
 }) => {
   await seedExerciseGoal(db, user.id, {name: 'Easy cardio', days: [today]});
   await seedExerciseGoal(db, user.id, {name: 'Leg day', days: [tomorrow]});
-  await page.goto('/dashboard');
-  const panel = await openQuickLog(page, 'exercise');
-  const plan = card(panel, "Today's plan");
+  const panel = await openExercisePage(page);
+  const plan = card(panel, 'To do');
   await expect(plan.getByText('Easy cardio')).toBeVisible();
 
   await plan.getByRole('button', {name: 'Swap day'}).click();
@@ -38,13 +37,12 @@ test("DS-01 today's workout can be swapped with tomorrow's and undone", async ({
 
 test('DS-02 a rest day can take a later workout', async ({authedPage: page, db, user}) => {
   await seedExerciseGoal(db, user.id, {name: 'Leg day', days: [tomorrow]});
-  await page.goto('/dashboard');
-  const panel = await openQuickLog(page, 'exercise');
+  const panel = await openExercisePage(page);
 
   await panel.getByRole('button', {name: 'Swap day'}).click();
   await panel.getByLabel('Swap today with').selectOption(String(tomorrow));
   await panel.getByRole('button', {name: 'Swap', exact: true}).click();
 
-  const plan = card(panel, "Today's plan");
+  const plan = card(panel, 'To do');
   await expect(plan.getByText('Leg day')).toBeVisible();
 });

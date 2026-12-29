@@ -33,15 +33,15 @@ for (const path of ['/icon', '/icon-192', '/icon-512', '/apple-icon']) {
   });
 }
 
-for (const [page, tab] of [
-  ['food', 'food'],
-  ['exercise', 'exercise'],
-  ['weight', 'body'],
+for (const [page, destination] of [
+  ['food', '/logs?tab=food'],
+  ['weight', '/logs?tab=body'],
+  ['exercise-plan', '/exercise?plan'],
 ]) {
-  test(`PUB-06 /${page} redirects to the logs tab`, async ({request}) => {
+  test(`PUB-06 the old /${page} page redirects`, async ({request}) => {
     const response = await request.get(`/${page}`, {maxRedirects: 0});
     expect(response.status()).toBe(307);
-    expect(response.headers().location).toBe(`/logs?tab=${tab}`);
+    expect(response.headers().location).toBe(destination);
   });
 }
 

@@ -3,7 +3,7 @@ import type {Locator, Page} from '@playwright/test';
 import {test, expect} from '../../fixtures/test';
 import {seedExerciseGoal, seedFood} from '../../fixtures/db';
 import {FOOD_ESTIMATE} from '../../mocks/data';
-import {openQuickLog} from '../../fixtures/ui';
+import {openExercisePage} from '../../fixtures/ui';
 
 function coach(page: Page) {
   const panel = page.getByRole('dialog', {name: 'Coach'});
@@ -277,17 +277,14 @@ test.describe('desktop drawer', () => {
   }
 
   for (const [width, height] of [[1280, 720], [1920, 1080]]) {
-    test(`CHAT-UI-12 the big screen's timer and coach stay inside the card at ${width}x${height}`, async ({
+    test(`CHAT-UI-12 the Exercise page's timer and coach stay inside the card at ${width}x${height}`, async ({
       authedPage: page,
       db,
       user,
     }) => {
       await page.setViewportSize({width, height});
       await seedExerciseGoal(db, user.id, {name: 'Push-up', catalogId: 'push-up', sets: 1, reps: 10});
-      await page.goto('/dashboard');
-      const panel = await openQuickLog(page, 'exercise');
-      await panel.getByRole('button', {name: 'Big screen'}).click();
-      const frame = panel.locator('[data-big-screen]');
+      const frame = await openExercisePage(page);
       const timer = frame.getByRole('button', {name: 'Timer'});
       const askCoach = frame.getByRole('button', {name: 'Ask coach'});
 

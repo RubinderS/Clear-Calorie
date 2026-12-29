@@ -215,12 +215,12 @@ export function ExerciseGoalsForm({goals}: ExerciseGoalsFormProps) {
 
   return (
     <Card>
-      <CardHeader className="gap-4 sm:flex-row sm:items-start sm:justify-between sm:space-y-0">
+      {/* Room at the right for the pop-up's close button. */}
+      <CardHeader className="gap-4 pr-14 sm:flex-row sm:items-start sm:justify-between sm:space-y-0">
         <div className="space-y-1.5">
-          <CardTitle>Weekly schedule</CardTitle>
+          <CardTitle>Weekly plan</CardTitle>
           <CardDescription>
-            Save the exercises you plan to do on each day of the week, then tick
-            them off from the Exercise button on the Dashboard
+            Plan the exercises you want to do on each day of the week
           </CardDescription>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">

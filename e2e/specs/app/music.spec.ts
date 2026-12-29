@@ -1,6 +1,6 @@
 import {test, expect} from '../../fixtures/test';
 import {seedExerciseGoal} from '../../fixtures/db';
-import {openQuickLog} from '../../fixtures/ui';
+import {openExercisePage} from '../../fixtures/ui';
 
 const TRACKS = ['House', 'Techno', 'Disco', 'Hip hop', 'Dance', 'Calm'];
 
@@ -49,10 +49,7 @@ test("MU-02 a picked track and a guided workout's music never play together", as
   user,
 }) => {
   await seedExerciseGoal(db, user.id, {name: 'Press', sets: 2, reps: 8});
-  await page.goto('/dashboard');
-  const dialog = await openQuickLog(page, 'exercise');
-  await dialog.getByRole('button', {name: 'Big screen'}).click();
-  const frame = dialog.locator('[data-big-screen]');
+  const frame = await openExercisePage(page);
   await frame.getByRole('button', {name: 'Music', exact: true}).click();
   const panel = frame.getByRole('region', {name: 'Music'});
   const house = panel.getByRole('button', {name: 'House', exact: true});

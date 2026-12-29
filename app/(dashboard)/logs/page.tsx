@@ -3,7 +3,6 @@ import {redirect} from 'next/navigation';
 import {format, parseISO, subDays} from 'date-fns';
 import {authOptions} from '@/lib/auth-options';
 import {isAiEnabled} from '@/lib/ai';
-import {getTodaysPlanStatus} from '@/lib/exercise-plan';
 import {countLogsByMetric, listBodyMetricsWithLogs} from '@/lib/data/body-metrics';
 import {listExerciseLogs} from '@/lib/data/exercise-logs';
 import {listFoodLogs} from '@/lib/data/food-logs';
@@ -205,18 +204,12 @@ async function renderTab(
       listExerciseLogs(userId, {loggedAt}),
       listExerciseLogs(userId, {order: 'asc', take: 1}),
     ]);
-    const plannedExercises = await getTodaysPlanStatus(
-      userId,
-      timeZone,
-      entries,
-    );
     return (
       <ExerciseLog
         entries={entries}
         timeZone={timeZone}
         today={today}
         firstDate={first && toDay(first.loggedAt)}
-        plannedExercises={plannedExercises}
       />
     );
   }

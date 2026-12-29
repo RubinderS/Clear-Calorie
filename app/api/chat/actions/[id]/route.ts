@@ -87,7 +87,7 @@ async function createEntry(
   if (kind === 'planned') {
     const parsed = plannedTickSchema.safeParse(entry);
     const {pastDay} = logTimeOf(payload, timeZone);
-    // Today's planned exercises are ticked off on the dashboard.
+    // Today's planned exercises are ticked off on the Exercise page.
     if (!parsed.success || !pastDay) throw new InvalidEntryError();
     return (await logPastPlannedExercise(userId, timeZone, parsed.data, pastDay)).id;
   }

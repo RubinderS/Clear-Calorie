@@ -8,7 +8,7 @@ const PAGES = [
   {href: '/dashboard', label: 'Dashboard'},
   {href: '/logs', label: 'Logs'},
   {href: '/foods', label: 'Foods'},
-  {href: '/exercise-plan', label: 'Exercise Plan'},
+  {href: '/exercise', label: 'Exercise'},
   {href: '/profile', label: 'Profile'},
 ];
 
@@ -35,12 +35,11 @@ test('NAV-01 desktop header navigation', async ({authedPage: page}) => {
 
 test.describe('Mobile @mobile', () => {
   test('NAV-02 page title and menu', async ({authedPage: page}) => {
-    await page.goto('/exercise-plan');
+    await page.goto('/exercise');
     const header = page.locator('header');
     await expect(header.locator('nav')).toBeHidden();
-    await expect(page.getByRole('heading', {level: 1})).toBeHidden();
     // The desktop link with the same text is hidden, so look at visible text only.
-    await expect(header.getByText('Exercise Plan', {exact: true}).filter({visible: true})).toHaveCount(1);
+    await expect(header.getByText('Exercise', {exact: true}).filter({visible: true})).toHaveCount(1);
 
     const toggle = page.getByRole('button', {name: 'Open menu'});
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -50,7 +49,7 @@ test.describe('Mobile @mobile', () => {
     await expect(menu).toBeVisible();
     await expect(menu.getByText('Menu')).toBeVisible();
     await expect(menu.getByRole('link')).toHaveText(PAGES.map((p) => p.label));
-    await expect(menu.getByRole('link', {name: 'Exercise Plan'})).toHaveClass(ACTIVE);
+    await expect(menu.getByRole('link', {name: 'Exercise'})).toHaveClass(ACTIVE);
     await expect(menu.getByRole('button', {name: 'Sign out'})).toBeVisible();
 
     await menu.getByRole('button', {name: 'Close menu'}).click();
@@ -93,7 +92,8 @@ test.describe('Mobile @mobile', () => {
         '/logs?tab=exercise',
         '/logs?tab=body',
         '/foods',
-        '/exercise-plan',
+        '/exercise',
+        '/exercise?plan',
         '/profile',
       ]) {
         await page.goto(path);
@@ -102,7 +102,7 @@ test.describe('Mobile @mobile', () => {
       }
 
       await page.goto('/dashboard');
-      for (const panel of ['food', 'exercise', 'body'] as const) {
+      for (const panel of ['food', 'body'] as const) {
         const panelDialog = await openQuickLog(page, panel);
         const box = await panelDialog.boundingBox();
         expect(box!.x).toBeGreaterThanOrEqual(0);

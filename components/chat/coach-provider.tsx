@@ -140,6 +140,8 @@ export function CoachProvider({
   const pathname = usePathname();
   const hidden = pathname === '/chat' || pathname.startsWith('/chat/');
   const mobile = useIsMobile();
+  // The Exercise page has its own in-place coach on desktop (see BigScreenCoach).
+  const drawerHidden = hidden || (!mobile && pathname === '/exercise');
   // Nothing renders until after hydration, so restoring open state can't mismatch.
   const mounted = React.useSyncExternalStore(subscribeNothing, () => true, () => false);
   const [open, setOpen] = React.useState(initialOpen);
@@ -294,7 +296,7 @@ export function CoachProvider({
 
         {mounted &&
           open &&
-          !hidden &&
+          !drawerHidden &&
           createPortal(
             <div
               role="dialog"
@@ -455,8 +457,8 @@ function CoachHeader({
 export const COACH_PANEL_ATTR = 'data-coach-panel';
 
 /**
- * The coach inside a workout's big screen, which is a modal dialog the
- * page's own drawer can't show over: a button (see ExerciseDock) opening a panel
+ * The coach on the big screen: the Exercise page, or a How to, which is a modal
+ * dialog the page's own drawer can't show over. A button (see ExerciseDock) opening a panel
  * down the right, sharing the drawer's conversation. The big screen makes
  * room for the panel rather than hiding behind it, and the panel has no
  * link to the full page, so asking never leaves the workout.
