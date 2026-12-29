@@ -220,7 +220,7 @@ export function ExerciseGoalsForm({goals}: ExerciseGoalsFormProps) {
           <CardTitle>Weekly schedule</CardTitle>
           <CardDescription>
             Save the exercises you plan to do on each day of the week, then tick
-            them off on the exercise page
+            them off from the Exercise button on the Dashboard
           </CardDescription>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">

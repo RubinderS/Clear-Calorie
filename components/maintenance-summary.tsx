@@ -99,16 +99,16 @@ export function MaintenanceSummary({summary, foodGoal}: MaintenanceSummaryProps)
           </div>
         </dl>
 
-        {maintenance.adaptive &&
-          maintenance.adaptive.tdee < maintenance.bmr && (
-            <p role="status" className="text-xs text-amber-600 dark:text-amber-400">
-              Your logs show less than your calories at rest, which usually
-              means some food isn&apos;t being logged. Log everything you eat
-              for a more accurate figure.
-            </p>
-          )}
+        {maintenance.logsIncomplete && (
+          <p role="status" className="text-xs text-amber-600 dark:text-amber-400">
+            Your logs show less than your calories at rest, which usually means
+            some food isn&apos;t being logged, so this uses the estimate from
+            your details instead. Log everything you eat for a more accurate
+            figure.
+          </p>
+        )}
 
-        {maintenance.isEstimate && (
+        {maintenance.isEstimate && !maintenance.logsIncomplete && (
           <p className="text-xs text-muted-foreground">
             This is an estimate from your details. Log your weight and food on
             the same days for {ADAPTIVE_MIN_DAYS} days in four weeks (

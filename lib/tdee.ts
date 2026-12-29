@@ -261,10 +261,15 @@ export type Maintenance = {
   bmrFormula: BmrFormula;
   formulaTdee: number;
   adaptive: {tdee: number; days: number; avgIntake: number; weightChangeKg: number} | null;
-  /** The adaptive TDEE when available, otherwise the formula one. */
+  /** The adaptive TDEE when available and believable, otherwise the formula one. */
   maintenance: number;
   /** True when maintenance is the formula estimate. */
   isEstimate: boolean;
+  /**
+   * True when the adaptive TDEE is below the calories burned at rest, which
+   * usually means food is missing from the logs, so maintenance ignores it.
+   */
+  logsIncomplete: boolean;
   /** Days with both a weigh-in and food logged, towards ADAPTIVE_MIN_DAYS. */
   loggedDays: number;
 };
@@ -290,13 +295,17 @@ export function calculateMaintenance(
       0.1,
     ),
   };
+  const roundedBmr = roundTo(bmr);
+  const logsIncomplete = rounded !== null && rounded.tdee < roundedBmr;
+  const fromLogs = logsIncomplete ? null : rounded;
   return {
-    bmr: roundTo(bmr),
+    bmr: roundedBmr,
     bmrFormula: formula,
     formulaTdee: fromFormula,
     adaptive: rounded,
-    maintenance: rounded?.tdee ?? fromFormula,
-    isEstimate: !rounded,
+    maintenance: fromLogs?.tdee ?? fromFormula,
+    isEstimate: !fromLogs,
+    logsIncomplete,
     loggedDays: countLoggedDays(logs),
   };
 }

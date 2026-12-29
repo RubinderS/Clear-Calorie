@@ -124,7 +124,7 @@ export function BodyMetricsManager({
       <CardHeader className="pr-14">
         <CardTitle>Body measurements</CardTitle>
         <CardDescription>
-          Optional. Choose what you want to track, and log it from the Weight
+          Optional. Choose what you want to track, and log it from the Body
           button on the Dashboard.
         </CardDescription>
       </CardHeader>

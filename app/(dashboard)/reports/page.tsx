@@ -59,8 +59,9 @@ export default async function ReportsPage({
           selected={selectedWeek}
           weeks={weeks.map((w) => ({
             weekStart: w.weekStart,
-            // parseISO keeps date-only keys at local midnight.
-            label: `${formatWeekRange(w.weekStart, w.weekEnd)}, ${format(parseISO(w.weekStart), 'yyyy')}`,
+            // The year goes after the end date, so it's that date's: a week can
+            // span New Year. parseISO keeps date-only keys at local midnight.
+            label: `${formatWeekRange(w.weekStart, w.weekEnd)}, ${format(parseISO(w.weekEnd), 'yyyy')}`,
           }))}
         />
       )}

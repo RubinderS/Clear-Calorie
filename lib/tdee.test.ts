@@ -136,6 +136,7 @@ test('maintenance is the rounded formula estimate without enough logs', () => {
     adaptive: null,
     maintenance: 1850,
     isEstimate: true,
+    logsIncomplete: false,
     loggedDays: 5,
   });
 });
@@ -157,7 +158,23 @@ test('maintenance switches to the adaptive TDEE with 14+ days', () => {
   });
   assert.equal(result.maintenance, 3270);
   assert.equal(result.isEstimate, false);
+  assert.equal(result.logsIncomplete, false);
   assert.equal(result.loggedDays, 14);
+});
+
+test('maintenance ignores an adaptive TDEE below the calories at rest', () => {
+  // MAN burns 1780 at rest; a steady weight on 1779 a day means missing food.
+  const stats = {...MAN, activityLevel: 'moderate'} as const;
+  const result = calculateMaintenance(stats, logs(Array(14).fill(80), 1779));
+  assert.equal(result.adaptive?.tdee, 1779);
+  assert.equal(result.logsIncomplete, true);
+  assert.equal(result.isEstimate, true);
+  // 1780 * 1.55
+  assert.equal(result.maintenance, 2759);
+
+  const atRest = calculateMaintenance(stats, logs(Array(14).fill(80), 1780));
+  assert.equal(atRest.logsIncomplete, false);
+  assert.equal(atRest.maintenance, 1780);
 });
 
 test('goal targets adjust calories and scale protein with weight', () => {
