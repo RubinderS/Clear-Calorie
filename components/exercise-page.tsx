@@ -35,9 +35,12 @@ type ExercisePageProps = {
 
 const keepSize = () => {};
 
-/** Fills the window below the site's menu, and over it once an exercise is open. */
+/**
+ * Fills the window below the site's menu, and over it once an exercise is open.
+ * Layered under the menu, so its drop-downs open over the page.
+ */
 const PAGE_FRAME =
-  'top-16 h-[calc(100dvh-4rem)] has-data-log-review:top-0 has-data-log-review:h-dvh has-data-workout:top-0 has-data-workout:h-dvh';
+  'z-40 top-16 h-[calc(100dvh-4rem)] has-data-log-review:top-0 has-data-log-review:h-dvh has-data-workout:top-0 has-data-workout:h-dvh';
 
 /**
  * Today's exercise, from the plan through each workout and its log, with the

@@ -175,3 +175,13 @@ test('convertUnitValue converts exactly and rounds', () => {
   assert.equal(convertUnitValue(100, 'lb', 'kg', 2), 45.36);
   assert.equal(convertUnitValue(40, '%', '%', 2), 40);
 });
+
+test('a daily average can ask for a minimum of logged days', () => {
+  const entries = [
+    {value: 2000, date: '2026-12-27'},
+    {value: 2200, date: '2026-12-28'},
+    {value: 1800, date: '2026-12-15'},
+  ];
+  assert.deepEqual(dailyRollingAverages(entries, '2026-12-29', 2), {avg: 2100, prevAvg: null});
+  assert.deepEqual(dailyRollingAverages(entries, '2026-12-29', 3), {avg: null, prevAvg: null});
+});

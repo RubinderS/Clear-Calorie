@@ -6,61 +6,55 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
+  ReferenceLine,
   Tooltip,
   ResponsiveContainer,
   Cell,
 } from 'recharts';
-import {macroColors} from '@/lib/chart-colors';
-import {Decimal} from '@/lib/decimal';
+import {ticksUpTo} from '@/lib/chart-axis';
 
 interface MacrosChartProps {
-  data: Record<string, unknown>[];
-  dataKey: string;
+  data: {date: string; value: number; isToday: boolean}[];
+  /** Shown in the tooltip, e.g. "Calories" and "kcal". */
+  name: string;
+  unit: string;
+  goal: number;
   color?: string;
-  goal?: number;
 }
 
-export function MacrosChart({data, dataKey, color, goal}: MacrosChartProps) {
-  const colorFromData =
-    data.length > 0 && typeof data[0].name === 'string'
-      ? (macroColors[data[0].name] ?? undefined)
-      : undefined;
-  const resolvedColor = color ?? colorFromData;
-
-  // avoid clipping bars that exceed the goal, or dip below zero
-  const maxDataValue = data.reduce((max, entry) => {
-    const value = entry[dataKey];
-    return typeof value === 'number' ? Decimal.max(max, value) : max;
-  }, new Decimal(0));
-  const minDataValue = data.reduce((min, entry) => {
-    const value = entry[dataKey];
-    return typeof value === 'number' ? Decimal.min(min, value) : min;
-  }, new Decimal(0));
-  const yDomain: [number, number] | undefined =
-    goal !== undefined
-      ? [minDataValue.toNumber(), Decimal.max(goal, maxDataValue).toNumber()]
-      : undefined;
+/** A nutrient's daily totals against its goal, with today, still being logged, faded. */
+export function MacrosChart({
+  data,
+  name,
+  unit,
+  goal,
+  color = 'hsl(var(--primary))',
+}: MacrosChartProps) {
+  // Up to the goal too, or a week of small days would leave it off the chart.
+  const ticks = ticksUpTo(Math.max(goal, ...data.map(({value}) => value)));
 
   return (
     <div className="h-72 w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{top: 8, right: 8, left: -20, bottom: 0}}>
+        {/* The right margin holds the goal line's label. */}
+        <BarChart data={data} margin={{top: 8, right: 40, left: -20, bottom: 0}}>
           <CartesianGrid
             strokeDasharray="4 4"
             stroke="hsl(var(--border))"
             vertical={false}
           />
           <XAxis
-            dataKey={typeof data[0]?.date === 'string' ? 'date' : 'name'}
+            dataKey="date"
             tick={{fill: 'hsl(var(--muted-foreground))', fontSize: 12}}
             axisLine={false}
             tickLine={false}
           />
           <YAxis
+            domain={[0, ticks[ticks.length - 1]]}
+            ticks={ticks}
             tick={{fill: 'hsl(var(--muted-foreground))', fontSize: 12}}
             axisLine={false}
             tickLine={false}
-            domain={yDomain}
           />
           <Tooltip
             cursor={{fill: 'hsl(var(--muted) / 30%)'}}
@@ -71,18 +65,33 @@ export function MacrosChart({data, dataKey, color, goal}: MacrosChartProps) {
               color: 'hsl(var(--foreground))',
               boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
             }}
+            itemStyle={{color: 'hsl(var(--foreground))'}}
           />
           <Bar
-            dataKey={dataKey}
-            fill={resolvedColor ?? 'hsl(var(--primary))'}
+            dataKey="value"
+            name={name}
+            unit={` ${unit}`}
+            fill={color}
             radius={[8, 8, 0, 0]}
+            maxBarSize={56}
           >
-            {data.map((entry, index) => {
-              const name = typeof entry.name === 'string' ? entry.name : '';
-              const fill = color ?? macroColors[name] ?? 'hsl(var(--primary))';
-              return <Cell key={`cell-${index}`} fill={fill} />;
-            })}
+            {data.map(({date, isToday}) => (
+              <Cell key={date} fill={color} fillOpacity={isToday ? 0.45 : 1} />
+            ))}
           </Bar>
+          <ReferenceLine
+            y={goal}
+            stroke="hsl(var(--foreground))"
+            strokeWidth={1.5}
+            strokeDasharray="6 4"
+            label={{
+              value: 'Goal',
+              position: 'right',
+              fill: 'hsl(var(--foreground))',
+              fontSize: 12,
+              fontWeight: 500,
+            }}
+          />
         </BarChart>
       </ResponsiveContainer>
     </div>

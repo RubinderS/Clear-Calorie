@@ -127,7 +127,6 @@ test("EX-07 custom exercise can't duplicate today's plan", async ({
   await seedExerciseGoal(db, user.id, {name: 'Squats'});
   const calls = trackRequests(page, '/api/exercise');
   const panel = await openAddExtra(page);
-  await panel.getByRole('button', {name: 'Log custom exercise'}).click();
 
   const f = form(panel);
   await f.activity.fill('  SQUATS ');
@@ -188,7 +187,6 @@ test.describe('Saved exercises', () => {
   }) => {
     await seedExerciseGoal(db, user.id, {name: 'hiking'});
     const panel = await openAddExtra(page);
-    await panel.getByRole('button', {name: 'Log custom exercise'}).click();
     const f = form(panel);
     await f.activity.fill('ng');
     await expect(f.suggestions).toHaveText([/Morning run/, /Strength training/]);

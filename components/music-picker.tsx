@@ -16,9 +16,16 @@ import {ALL_MUSIC_TRACKS, preloadWorkoutMusic} from '@/lib/workout-music';
 import {unlockAudio} from '@/lib/workout-sound';
 import {cn} from '@/lib/utils';
 
+/** Whether a track is picked, so a page without the music button shows it. */
+export function useMusicOn() {
+  return (
+    useSyncExternalStore(subscribeMusic, getMusicState, getServerMusicState).track !== null
+  );
+}
+
 /**
- * Background music for training without a guided workout, on every page and
- * exercise big screen. A button opens the list of tracks: click one to play
+ * Background music for training without a guided workout, on the Exercise page
+ * and exercise big screens. A button opens the list of tracks: click one to play
  * it, which closes the list, and again to stop. It keeps playing, named on the
  * button, while closed.
  */

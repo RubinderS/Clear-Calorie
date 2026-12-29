@@ -26,8 +26,8 @@ import {cn} from '@/lib/utils';
 const TICK_MS = 200;
 
 /*
- * One timer for every page and exercise big screen, so a countdown started on
- * the plan carries on in a How to opened over it, or on the next page, and
+ * One timer for the Exercise page, exercise big screens and, while it counts,
+ * every other page, so a countdown started on the plan carries on in a How to opened over it, or on the next page, and
  * chimes only once. It ticks here rather than in a component, and clears once
  * nothing shows it.
  */
@@ -95,11 +95,19 @@ function subscribe(listener: () => void) {
 }
 
 const getSnapshot = () => snapshot;
-const getServerSnapshot = (): Snapshot => ({timer: null, now: 0});
+// One object, since React compares it between calls.
+const SERVER_SNAPSHOT: Snapshot = {timer: null, now: 0};
+const getServerSnapshot = () => SERVER_SNAPSHOT;
+
+/** Whether a countdown is running or paused, so a page without the timer shows it. */
+export function useQuickTimerOn() {
+  const {timer, now} = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  return timer !== null && quickTimerLeftMs(timer, now) > 0;
+}
 
 /**
- * Quick countdowns of 10 seconds to a minute, on every page and exercise big
- * screen: a plank hold, a stretch, a rest between sets logged by hand. A button opens
+ * Quick countdowns of 10 seconds to a minute, on the Exercise page and exercise
+ * big screens: a plank hold, a stretch, a rest between sets logged by hand. A button opens
  * it, and starting or resuming a countdown closes it again; it keeps counting,
  * shown on the button. The last seconds chime and the end rings the set-end
  * chord, as a workout does.

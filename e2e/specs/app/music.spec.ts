@@ -7,7 +7,7 @@ const TRACKS = ['House', 'Techno', 'Disco', 'Hip hop', 'Dance', 'Calm'];
 test('MU-01 the Music button opens every track, and plays, switches and stops them', async ({
   authedPage: page,
 }) => {
-  await page.goto('/dashboard');
+  await openExercisePage(page);
   await page.getByRole('button', {name: 'Music', exact: true}).click();
   const panel = page.getByRole('region', {name: 'Music'});
   const track = (name: string) => panel.getByRole('button', {name, exact: true});
@@ -33,13 +33,16 @@ test('MU-01 the Music button opens every track, and plays, switches and stops th
   await panel.getByRole('button', {name: 'Hide music'}).click();
   await expect(playing).toBeFocused();
 
-  // It carries on, on other pages too, until stopped, which leaves the list open.
+  // It carries on, on other pages too, until stopped, which takes the button away.
   await page.locator('header nav').getByRole('link', {name: 'Foods'}).click();
   await expect(page).toHaveURL('/foods');
   await playing.click();
   await track('Calm').click();
-  await expect(panel.locator('[aria-pressed=true]')).toHaveCount(0);
-  await panel.getByRole('button', {name: 'Hide music'}).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole('button', {name: /^(Music|Timer)/})).toHaveCount(0);
+
+  // On the Exercise page it's always there to pick another.
+  await page.locator('header nav').getByRole('link', {name: 'Exercise'}).click();
   await expect(page.getByRole('button', {name: 'Music', exact: true})).toBeVisible();
 });
 
@@ -84,7 +87,7 @@ test("MU-02 a picked track and a guided workout's music never play together", as
 test('MU-03 phones have the timer and music buttons, clear of the page @mobile', async ({
   authedPage: page,
 }) => {
-  await page.goto('/dashboard');
+  await openExercisePage(page);
   const timer = page.getByRole('button', {name: 'Timer', exact: true});
   const music = page.getByRole('button', {name: 'Music', exact: true});
   await expect(timer).toBeInViewport({ratio: 1});
@@ -119,7 +122,7 @@ test('MU-03 phones have the timer and music buttons, clear of the page @mobile',
 test('MU-04 the timer closes when started or resumed, and stays open for changes', async ({
   authedPage: page,
 }) => {
-  await page.goto('/dashboard');
+  await openExercisePage(page);
   await page.getByRole('button', {name: 'Timer', exact: true}).click();
   const panel = page.getByRole('region', {name: 'Timer'});
   await panel.getByRole('button', {name: 'Start a 60 second timer'}).click();
@@ -134,13 +137,22 @@ test('MU-04 the timer closes when started or resumed, and stays open for changes
   await panel.getByRole('button', {name: 'Resume timer'}).click();
   await expect(panel).toHaveCount(0);
 
+  // It counts on, on other pages, without the music button beside it.
+  const nav = page.locator('header nav');
+  await nav.getByRole('link', {name: 'Dashboard'}).click();
+  await expect(page).toHaveURL('/dashboard');
+  await expect(counting).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Music', exact: true})).toHaveCount(0);
+  await nav.getByRole('link', {name: 'Exercise'}).click();
+  await expect(page).toHaveURL('/exercise');
+
   await counting.click();
   await panel.getByRole('button', {name: 'Clear timer'}).click();
   await expect(panel).toBeVisible();
 });
 
 test("MU-05 a track that can't load reopens the list to say so", async ({authedPage: page}) => {
-  await page.goto('/dashboard');
+  await openExercisePage(page);
   // The page is loaded, so the only scripts left to fetch are the music's.
   await page.waitForLoadState('networkidle');
   await page.route('**/_next/static/**/*.js*', (route) => route.abort());

@@ -4,10 +4,10 @@ import {redirect} from 'next/navigation';
 import {after} from 'next/server';
 import {authOptions} from '@/lib/auth-options';
 import {BRAND_GRADIENT, LogoGlyph} from '@/lib/app-icon';
-import {MobileNav} from '@/components/mobile-nav';
+import {AccountMenu} from '@/components/account-menu';
+import {TabBar} from '@/components/tab-bar';
 import {DesktopNav} from '@/components/desktop-nav';
 import {ThemeToggle} from '@/components/theme-toggle';
-import {SignOutButton} from '@/components/sign-out-button';
 import {TimezoneSync} from '@/components/timezone-sync';
 import {HeaderTitle} from '@/components/header-title';
 import {getDetectedTimeZone} from '@/lib/timezone';
@@ -37,19 +37,15 @@ export default async function DashboardLayout({
   );
 
   const aiEnabled = isAiEnabled();
-  const navItems = [
+  const tabs = [
     {href: '/dashboard', label: 'Dashboard'},
     {href: '/logs', label: 'Logs'},
     {href: '/foods', label: 'Foods'},
     {href: '/exercise', label: 'Exercise'},
-    {href: '/profile', label: 'Profile'},
-    ...(aiEnabled
-      ? [
-          {href: '/reports', label: 'Reports'},
-          {href: '/chat', label: 'Coach'},
-        ]
-      : []),
+    ...(aiEnabled ? [{href: '/reports', label: 'Reports'}] : []),
   ];
+  // Phones open the coach from the header instead of a tab.
+  const navItems = aiEnabled ? [...tabs, {href: '/chat', label: 'Coach'}] : tabs;
 
   const content = (
     <>
@@ -66,16 +62,15 @@ export default async function DashboardLayout({
             >
               <LogoGlyph size={20} />
             </span>
-            <HeaderTitle items={navItems} />
+            <HeaderTitle items={[...navItems, {href: '/profile', label: 'Profile'}]} />
           </Link>
-          <nav className="hidden items-center gap-1 md:flex">
+          <nav aria-label="Pages" className="hidden items-center gap-1 md:flex">
             <DesktopNav items={navItems} />
-            <SignOutButton className="ml-2" />
           </nav>
           <div className="flex items-center gap-1">
             {aiEnabled && <CoachHeaderButton />}
             <ThemeToggle />
-            <MobileNav items={navItems} />
+            <AccountMenu />
           </div>
         </div>
       </header>
@@ -83,6 +78,7 @@ export default async function DashboardLayout({
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">{children}</div>
       </main>
       <PageDock />
+      <TabBar items={tabs} />
     </>
   );
 

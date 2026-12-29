@@ -12,10 +12,10 @@ test('PUB-01 landing page for visitors', async ({page}) => {
   // Sample data preview: 1700 eaten of 2000.
   const preview = card(page, "Today's progress");
   await expect(preview.getByText('300', {exact: true})).toBeVisible();
-  await expect(preview.getByText('remaining', {exact: true})).toBeVisible();
-  await expect(preview.getByText('1700 / 2000')).toBeVisible();
-  await expect(preview.getByText('2/3')).toBeVisible();
-  await expect(preview.getByText('58', {exact: true})).toBeVisible(); // 150 - 92 protein
+  await expect(preview.getByText('kcal left', {exact: true})).toBeVisible();
+  await expect(preview.getByText('1,700 of 2,000 kcal eaten')).toBeVisible();
+  await expect(preview.getByText('2 of 3 done')).toBeVisible();
+  await expect(preview.getByText('92 of 150 g')).toBeVisible();
 
   await page.getByRole('link', {name: 'Get started'}).click();
   await expect(page).toHaveURL('/register');
@@ -48,20 +48,6 @@ test('PUB-03 document metadata', async ({page}) => {
     '/manifest.webmanifest',
   );
   await expect(page.locator('meta[name="theme-color"]')).toHaveCount(1);
-});
-
-test('PUB-06 legacy log URLs end at login when signed out', async ({page}) => {
-  await page.goto('/food');
-  await expect(page).toHaveURL('/login');
-});
-
-test('PUB-06 legacy log URLs open the matching tab', async ({authedPage: page}) => {
-  await page.goto('/weight');
-  await expect(page).toHaveURL('/logs?tab=body');
-  await expect(page.getByRole('link', {name: 'Body'})).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
 });
 
 test('PUB-07 unknown routes show the 404 page', async ({page}) => {

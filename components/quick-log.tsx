@@ -2,8 +2,8 @@
 
 import {useState} from 'react';
 import Link from 'next/link';
-import {List, PersonStanding, Plus, Utensils} from 'lucide-react';
-import {Button} from '@/components/ui/button';
+import {List, Plus, Scale, Utensils} from 'lucide-react';
+import {Button, type ButtonProps} from '@/components/ui/button';
 import {Dialog} from '@/components/ui/dialog';
 import {FoodForm} from '@/components/food-form';
 import {WeightForm} from '@/components/weight-form';
@@ -11,44 +11,34 @@ import type {TrackedMetric} from '@/lib/body-metrics';
 
 type QuickLogProps = {
   aiEnabled?: boolean;
-  /** Active body metrics, logged in the body panel. */
+  /** Active body metrics, logged alongside weight. */
   bodyMetrics?: TrackedMetric[];
 };
 
-/** Logs food or the body in a dialog; exercise has its own page in the menu. */
-export function QuickLog({aiEnabled, bodyMetrics}: QuickLogProps) {
-  const [panel, setPanel] = useState<LogPanel | null>(null);
-
+/** Logs food or the body in a dialog; exercise is logged on its own page. */
+export function QuickLog({aiEnabled, bodyMetrics = []}: QuickLogProps) {
   return (
-    <>
-      <div className="grid grid-cols-2 gap-3">
-        <Button
-          className="h-11 px-2"
-          aria-label="Log food"
-          onClick={() => setPanel('food')}
-        >
-          <Utensils />
-          Food
-        </Button>
-        <Button
-          variant="outline"
-          className="h-11 px-2"
-          aria-label="Log body"
-          onClick={() => setPanel('body')}
-        >
-          <PersonStanding />
-          Body
-        </Button>
-      </div>
-
-      <LogDialog
-        panel={panel}
-        onClose={() => setPanel(null)}
+    <div className="grid grid-cols-2 gap-3 md:flex">
+      <LogButton
+        panel="food"
+        className="h-11 px-2 md:px-5"
         aiEnabled={aiEnabled}
+        showLogsLink
+      >
+        <Utensils />
+        Log food
+      </LogButton>
+      <LogButton
+        panel="body"
+        variant="outline"
+        className="h-11 px-2 md:px-5"
         bodyMetrics={bodyMetrics}
         showLogsLink
-      />
-    </>
+      >
+        <Scale />
+        {bodyMetrics.length > 0 ? 'Log measurements' : 'Log weight'}
+      </LogButton>
+    </div>
   );
 }
 
@@ -102,6 +92,42 @@ export function LogDialog({
           headerAction={logsLink('body')}
         />
       </Dialog>
+    </>
+  );
+}
+
+type LogButtonProps = Omit<LogDialogProps, 'panel' | 'onClose'> &
+  Pick<ButtonProps, 'variant' | 'size' | 'className' | 'children'> & {
+    panel: LogPanel;
+  };
+
+/** Button that opens a log dialog. */
+export function LogButton({
+  panel,
+  variant,
+  size,
+  className,
+  children,
+  ...dialogProps
+}: LogButtonProps) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant={variant}
+        size={size}
+        className={className}
+        onClick={() => setOpen(true)}
+      >
+        {children}
+      </Button>
+      <LogDialog
+        panel={open ? panel : null}
+        onClose={() => setOpen(false)}
+        {...dialogProps}
+      />
     </>
   );
 }

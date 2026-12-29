@@ -8,16 +8,18 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  Legend,
   Rectangle,
   type RectangleProps,
   type TooltipProps,
 } from 'recharts';
+import {EmptyChart} from '@/components/week-card';
 import {exerciseColors} from '@/lib/chart-colors';
 
 export interface ExerciseChartDatum {
   date: string;
   done: number;
+  /** Planned today and not done yet; it isn't missed until the day is over. */
+  left: number;
   missed: number;
   extra: number;
   isToday: boolean;
@@ -25,6 +27,7 @@ export interface ExerciseChartDatum {
 
 const SERIES = [
   {key: 'done', label: 'Done'},
+  {key: 'left', label: 'Left today'},
   {key: 'missed', label: 'Missed'},
   {key: 'extra', label: 'Extra'},
 ] as const;
@@ -47,8 +50,9 @@ function segmentShape(key: SeriesKey) {
         {...props}
         radius={isTop ? [8, 8, 0, 0] : 0}
         // Card-colored stroke leaves a gap between stacked segments.
-        stroke="hsl(var(--card))"
-        strokeWidth={2}
+        {...(key === 'left'
+          ? {stroke: exerciseColors.done, strokeWidth: 1.5, strokeDasharray: '4 3'}
+          : {stroke: 'hsl(var(--card))', strokeWidth: 2})}
       />
     );
   }
@@ -57,6 +61,7 @@ function segmentShape(key: SeriesKey) {
 
 const segmentShapes = {
   done: segmentShape('done'),
+  left: segmentShape('left'),
   missed: segmentShape('missed'),
   extra: segmentShape('extra'),
 };
@@ -65,14 +70,13 @@ function ExerciseTooltip({active, payload}: TooltipProps<number, string>) {
   const datum = payload?.[0]?.payload as ExerciseChartDatum | undefined;
   if (!active || !datum) return null;
 
-  const planned = datum.done + datum.missed;
+  const planned = datum.done + datum.left + datum.missed;
   const lines: string[] = [];
   if (planned > 0) {
     const percent = Math.round((datum.done / planned) * 100);
     lines.push(`${datum.done} of ${planned} planned done (${percent}%)`);
-    if (datum.missed > 0) {
-      lines.push(`${datum.missed} ${datum.isToday ? 'remaining' : 'missed'}`);
-    }
+    if (datum.left > 0) lines.push(`${datum.left} left`);
+    if (datum.missed > 0) lines.push(`${datum.missed} missed`);
   } else {
     lines.push('Rest day');
   }
@@ -92,60 +96,72 @@ function ExerciseTooltip({active, payload}: TooltipProps<number, string>) {
 
 export function ExerciseChart({data}: {data: ExerciseChartDatum[]}) {
   const isEmpty = data.every(
-    (datum) => datum.done + datum.missed + datum.extra === 0,
+    (datum) => datum.done + datum.left + datum.missed + datum.extra === 0,
   );
   if (isEmpty) {
-    return (
-      <div className="flex h-72 items-center justify-center text-sm text-muted-foreground">
-        No exercise planned or logged this week
-      </div>
-    );
+    return <EmptyChart>No exercise planned or logged this week</EmptyChart>;
   }
+  // Only what's in the chart, so a quiet week has nothing to look up.
+  const series = SERIES.filter(({key}) => data.some((datum) => datum[key] > 0));
 
   return (
-    <div className="h-72 w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{top: 8, right: 8, left: -20, bottom: 0}}>
-          <CartesianGrid
-            strokeDasharray="4 4"
-            stroke="hsl(var(--border))"
-            vertical={false}
-          />
-          <XAxis
-            dataKey="date"
-            tick={{fill: 'hsl(var(--muted-foreground))', fontSize: 12}}
-            axisLine={false}
-            tickLine={false}
-          />
-          <YAxis
-            tick={{fill: 'hsl(var(--muted-foreground))', fontSize: 12}}
-            axisLine={false}
-            tickLine={false}
-            allowDecimals={false}
-          />
-          <Tooltip
-            cursor={{fill: 'hsl(var(--muted) / 30%)'}}
-            content={<ExerciseTooltip />}
-          />
-          <Legend
-            iconType="circle"
-            iconSize={8}
-            formatter={(value: string) => (
-              <span className="text-xs text-muted-foreground">{value}</span>
-            )}
-          />
-          {SERIES.map(({key, label}) => (
-            <Bar
-              key={key}
-              dataKey={key}
-              name={label}
-              stackId="exercise"
-              fill={exerciseColors[key]}
-              shape={segmentShapes[key]}
+    <div>
+      <div className="h-72 w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{top: 8, right: 8, left: -20, bottom: 0}}>
+            <CartesianGrid
+              strokeDasharray="4 4"
+              stroke="hsl(var(--border))"
+              vertical={false}
             />
-          ))}
-        </BarChart>
-      </ResponsiveContainer>
+            <XAxis
+              dataKey="date"
+              tick={{fill: 'hsl(var(--muted-foreground))', fontSize: 12}}
+              axisLine={false}
+              tickLine={false}
+            />
+            <YAxis
+              tick={{fill: 'hsl(var(--muted-foreground))', fontSize: 12}}
+              axisLine={false}
+              tickLine={false}
+              allowDecimals={false}
+            />
+            <Tooltip
+              cursor={{fill: 'hsl(var(--muted) / 30%)'}}
+              content={<ExerciseTooltip />}
+            />
+            {series.map(({key, label}) => (
+              <Bar
+                key={key}
+                dataKey={key}
+                name={label}
+                stackId="exercise"
+                maxBarSize={56}
+                fill={exerciseColors[key]}
+                shape={segmentShapes[key]}
+              />
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <ul
+        aria-label="Legend"
+        className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
+      >
+        {series.map(({key, label}) => (
+          <li key={key} className="flex items-center gap-1.5">
+            <span
+              aria-hidden
+              className="size-2.5 rounded-sm"
+              style={{
+                backgroundColor: exerciseColors[key],
+                border: key === 'left' ? `1px dashed ${exerciseColors.done}` : undefined,
+              }}
+            />
+            {label}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

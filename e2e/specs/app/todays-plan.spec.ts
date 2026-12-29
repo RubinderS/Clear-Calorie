@@ -85,7 +85,8 @@ test('TP-03/04 ticking logs the goal and updates progress', async ({
   await expect(panel.getByText('2 of 2 done')).toBeVisible();
   await page.locator('header nav').getByRole('link', {name: 'Dashboard'}).click();
   await expect(page).toHaveURL('/dashboard');
-  await expect(exerciseProgress(page)).toContainText('2/2');
+  await expect(exerciseProgress(page)).toHaveAttribute('aria-valuenow', '2');
+  await expect(card(page, "Today's workout")).toContainText('2 of 2 exercises done');
 
   await page.goto('/logs?tab=exercise');
   await expect(logRow(page, 'Squats')).toContainText('3 × 10 · Planned');

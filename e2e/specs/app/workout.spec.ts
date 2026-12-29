@@ -837,7 +837,7 @@ test('WO-17 phones get the same page in the normal view @mobile', async ({
 }) => {
   await seedExerciseGoal(db, user.id, {name: 'Push-up', catalogId: 'push-up', sets: 2, reps: 10});
   const panel = await openExercisePage(page);
-  await expect(page.locator('header').getByText('Workout', {exact: true})).toBeVisible();
+  await expect(page.locator('header').getByText('Exercise', {exact: true}).filter({visible: true})).toHaveCount(1);
   await expect(panel).not.toHaveAttribute('data-big-screen');
   // Done only shows once something is, and can be undone here too.
   const done = panel.locator('[data-done-today]');

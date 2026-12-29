@@ -57,9 +57,16 @@ export function dialog(page: Page, label: string) {
 
 export type QuickLogPanel = 'food' | 'body';
 
+/** The dashboard's button for a quick-log dialog. */
+export function quickLogButton(page: Page, panel: QuickLogPanel) {
+  // Named after what the dialog asks for: more than weight once metrics are tracked.
+  const name = panel === 'food' ? 'Log food' : /^Log (weight|measurements)$/;
+  return page.getByRole('button', {name, exact: true});
+}
+
 /** Opens a dashboard quick-log dialog. The page must be on /dashboard. */
 export async function openQuickLog(page: Page, panel: QuickLogPanel) {
-  await page.getByRole('button', {name: `Log ${panel}`, exact: true}).click();
+  await quickLogButton(page, panel).click();
   const panelDialog = dialog(page, `Log ${panel}`);
   await panelDialog.waitFor();
   return panelDialog;
@@ -82,43 +89,45 @@ export async function openAddExtra(page: Page) {
   return popUp;
 }
 
-function summaryBlock(page: Page, label: string | RegExp) {
-  return card(page, "Today's progress")
-    .locator('div.flex-col.items-center.text-center')
-    .filter({has: page.getByText(label, {exact: true})});
+type NutrientLabel = 'Calories' | 'Protein' | 'Carbs' | 'Fat' | 'Saturated fat';
+
+function nutrientBlock(page: Page, label: NutrientLabel) {
+  return card(page, "Today's progress").locator(`[data-nutrient="${label}"]`);
 }
 
 /** The calorie ring on "Today's progress". */
 export function calorieSummary(page: Page) {
-  const block = summaryBlock(page, 'Calories');
+  const block = nutrientBlock(page, 'Calories');
   return {
-    remaining: block.locator('span.tabular-nums').first(),
-    caption: block.locator('span.text-muted-foreground').first(),
-    ratio: block.locator('p.text-xs'),
+    remaining: block.locator('[data-remaining]'),
+    caption: block.locator('[data-caption]'),
+    amount: block.locator('[data-amount]'),
   };
 }
 
-/** A macro ring (Protein, Carbs or Fat) on "Today's progress". */
-export function macroRing(page: Page, label: 'Protein' | 'Carbs' | 'Fat') {
-  const block = card(page, "Today's progress")
-    .locator('div.flex-col.items-center.text-center')
-    .filter({has: page.locator('p.text-sm', {hasText: new RegExp(`^${label}`)})});
+/** A nutrient's bar on "Today's progress". */
+export function nutrientBar(page: Page, label: Exclude<NutrientLabel, 'Calories'>) {
+  const block = nutrientBlock(page, label);
   return {
-    remaining: block.locator('span.tabular-nums').first(),
-    caption: block.locator('span.text-xs').first(),
-    ratio: block.locator('p.text-xs'),
+    amount: block.locator('[data-amount]'),
+    /** "Goal reached" or how far over; absent otherwise. */
+    status: block.locator('[data-status]'),
   };
 }
 
-/** The saturated fat limit bar on "Today's progress". */
-export function limitBar(page: Page, label = 'Saturated fat') {
-  const block = card(page, "Today's progress")
-    .locator('div.space-y-1\\.5')
-    .filter({has: page.getByText(label, {exact: true})});
-  return {
-    status: block.locator('span.font-semibold'),
-    ratio: block.locator('p.text-xs'),
-  };
+/** The dashboard's "This week" card, showing one of its charts. */
+export async function weekChart(
+  page: Page,
+  view: 'Calories' | 'Protein' | 'Exercise' | 'Weight',
+) {
+  const week = card(page, 'This week');
+  await week.getByRole('radio', {name: view}).check();
+  return week;
+}
+
+/** Opens the header's account menu, with the profile link and Sign out. */
+export async function openAccountMenu(page: Page) {
+  await page.locator('header').getByRole('button', {name: 'Account'}).click();
 }
 
 export function exerciseProgress(page: Page) {

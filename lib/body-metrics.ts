@@ -295,11 +295,13 @@ export function dayWindows(today: string, weeks = TREND_WEEKS): DayWindow[] {
  * Average daily total of entries over the seven days before `today`, beside
  * the seven days before those. Today is left out since it's still being
  * logged, and only days with entries count: a day with nothing logged wasn't
- * tracked, not zero. Dates are user-local yyyy-MM-dd.
+ * tracked, not zero. A week with fewer than `minDays` of them has no average.
+ * Dates are user-local yyyy-MM-dd.
  */
 export function dailyRollingAverages(
   entries: {value: number; date: string}[],
   today: string,
+  minDays = 1,
 ): {avg: number | null; prevAvg: number | null} {
   const start = format(subDays(parseISO(today), ROLLING_AVERAGE_DAYS), 'yyyy-MM-dd');
   const prevStart = format(subDays(parseISO(start), ROLLING_AVERAGE_DAYS), 'yyyy-MM-dd');
@@ -313,7 +315,9 @@ export function dailyRollingAverages(
   for (const [date, values] of totals) {
     (date >= start ? current : previous).push(sumNumbers(values));
   }
-  return {avg: averageNumbers(current), prevAvg: averageNumbers(previous)};
+  const average = (days: number[]) =>
+    days.length < minDays ? null : averageNumbers(days);
+  return {avg: average(current), prevAvg: average(previous)};
 }
 
 /** Whether a change is good, bad or neither, given the metric's direction. */

@@ -2,7 +2,7 @@ import {format, parseISO} from 'date-fns';
 import {test, expect, nextApiRequest, onNextDialog, trackRequests} from '../../fixtures/test';
 import {seedWeight} from '../../fixtures/db';
 import {daysAgoIn, noonDaysAgo} from '../../fixtures/dates';
-import {calorieSummary, card, macroRing, openQuickLog} from '../../fixtures/ui';
+import {calorieSummary, card, nutrientBar, openQuickLog} from '../../fixtures/ui';
 
 const weightDate = (days: number) => format(parseISO(daysAgoIn(days)), 'MMM dd, yyyy');
 
@@ -159,8 +159,8 @@ test.describe('Food goal', () => {
     await expect(f.saturatedFat).toHaveValue('15');
 
     await page.goto('/dashboard');
-    await expect(calorieSummary(page).ratio).toHaveText('0 / 1800');
-    await expect(macroRing(page, 'Protein').ratio).toHaveText('0 / 140');
+    await expect(calorieSummary(page).amount).toHaveText('0 of 1,800 kcal eaten');
+    await expect(nutrientBar(page, 'Protein').amount).toHaveText('0 of 140 g');
     expect((await db.goal.findUnique({where: {userId: user.id}}))?.calorieGoal).toBe(1800);
   });
 

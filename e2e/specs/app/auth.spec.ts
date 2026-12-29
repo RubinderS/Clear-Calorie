@@ -1,4 +1,5 @@
 import {test, expect, onNextDialog, trackRequests} from '../../fixtures/test';
+import {openAccountMenu} from '../../fixtures/ui';
 import {DEFAULT_PASSWORD, seedVerificationToken, uniqueEmail} from '../../fixtures/db';
 
 test.describe('Registration', () => {
@@ -209,6 +210,7 @@ test.describe('Sign out', () => {
   }) => {
     await page.goto('/dashboard');
     const message = onNextDialog(page, 'accept');
+    await openAccountMenu(page);
     await page.getByRole('button', {name: 'Sign out'}).click();
     expect(await message).toBe('Are you sure you want to sign out?');
 
@@ -221,6 +223,7 @@ test.describe('Sign out', () => {
   test('LOG-09 dismissing keeps the session', async ({authedPage: page}) => {
     await page.goto('/dashboard');
     void onNextDialog(page, 'dismiss');
+    await openAccountMenu(page);
     await page.getByRole('button', {name: 'Sign out'}).click();
     await page.goto('/logs');
     await expect(page).toHaveURL('/logs');

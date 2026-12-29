@@ -10,7 +10,7 @@ import {
   type TestDb,
 } from '../../fixtures/db';
 import {todayIn} from '../../fixtures/dates';
-import {dialog, openQuickLog} from '../../fixtures/ui';
+import {dialog, openQuickLog, quickLogButton} from '../../fixtures/ui';
 
 const PUBLIC_PAGES = ['/', '/login', '/register', '/verify-email'];
 const APP_PAGES = [
@@ -145,6 +145,6 @@ test('Q-03 dialogs take focus and are labelled', async ({authedPage: page}) => {
     await page.keyboard.press('Escape');
     await expect(dialog(page, `Log ${panel}`)).toBeHidden();
     // Focus returns to the page, so the trigger can be used again.
-    await expect(page.getByRole('button', {name: `Log ${panel}`, exact: true})).toBeEnabled();
+    await expect(quickLogButton(page, panel)).toBeEnabled();
   }
 });

@@ -101,3 +101,9 @@ test('TH-05 theme toggle is available on auth pages', async ({page}) => {
     await expect(page.getByRole('button', {name: 'Change theme'}), path).toBeVisible();
   }
 });
+
+test('TH-06 the theme menu opens over the Exercise page', async ({authedPage: page}) => {
+  await page.goto('/exercise');
+  await chooseTheme(page, 'Dark');
+  expect(await isDark(page)).toBe(true);
+});

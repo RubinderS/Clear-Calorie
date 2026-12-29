@@ -315,7 +315,7 @@ test('AIF-13 picking a saved food clears the AI note', async ({authedPage: page,
 test('NAV-05 every tab fits the header on a tablet', async ({authedPage: page}) => {
   await page.setViewportSize({width: 768, height: 1024});
   await page.goto('/foods');
-  await expect(page.locator('header nav').getByRole('link')).toHaveCount(7);
+  await expect(page.locator('header nav').getByRole('link')).toHaveCount(6);
   const {overflow, wrapped} = await page.evaluate(() => ({
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     wrapped: [...document.querySelectorAll('header nav a')].filter(

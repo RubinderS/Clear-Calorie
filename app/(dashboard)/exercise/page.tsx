@@ -30,7 +30,7 @@ export default async function Page({
     <ExercisePage
       goals={goals}
       weeklyPlan={weeklyPlan}
-      // Links to the old plan page land here with it open.
+      // The dashboard links here with it open, to make a first plan.
       defaultPlanOpen={plan !== undefined}
       extras={logs.filter(
         (log) => !log.exerciseGoalId || !plannedIds.has(log.exerciseGoalId),

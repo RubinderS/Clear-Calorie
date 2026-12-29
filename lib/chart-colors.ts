@@ -14,6 +14,8 @@ export const trendColors = {
 // Validated together for CVD separation and contrast on light and dark cards.
 export const exerciseColors = {
   done: '#16a34a',
+  /** Still to do today; outlined in `done`, so it isn't told apart by colour alone. */
+  left: 'hsl(var(--primary) / 12%)',
   missed: 'hsl(var(--muted-foreground) / 30%)',
   extra: '#6366f1',
 };

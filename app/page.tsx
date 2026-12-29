@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import {NutritionProgress} from '@/components/nutrition-progress';
+import {PlanBar} from '@/components/workout-card';
 import {BRAND_GRADIENT, LogoGlyph} from '@/lib/app-icon';
 import {ArrowRight, HeartPulse} from 'lucide-react';
 
@@ -24,6 +25,7 @@ const previewMacroItems = [
     goal: 150,
     unit: 'g',
     colorClassName: 'text-purple-500',
+    isTarget: true,
   },
   {
     label: 'Carbs',
@@ -88,9 +90,17 @@ export default async function Home() {
         <CardContent>
           <NutritionProgress
             calories={previewCalories}
-            exercise={previewExercise}
             macros={previewMacroItems}
           />
+          <div className="mt-6 space-y-1.5 border-t border-border/50 pt-6">
+            <div className="flex items-baseline justify-between text-sm">
+              <span className="font-medium">Exercise</span>
+              <span className="text-muted-foreground">
+                {previewExercise.done} of {previewExercise.total} done
+              </span>
+            </div>
+            <PlanBar {...previewExercise} />
+          </div>
         </CardContent>
       </Card>
     </div>

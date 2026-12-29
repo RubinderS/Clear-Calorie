@@ -17,6 +17,7 @@ export function DesktopNav({items}: DesktopNavProps) {
         <Link
           key={item.href}
           href={item.href}
+          aria-current={pathname === item.href ? 'page' : undefined}
           className={cn(
             'whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium transition-colors lg:px-3',
             pathname === item.href

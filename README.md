@@ -22,9 +22,9 @@ and get an AI-written review of your week, all on your own server.
 
 ## ✨ Features
 
-- **📊 Daily dashboard.** Rings for calories, protein, carbs, fat and today's
-  exercise plan, a saturated fat limit, and weekly charts for calories,
-  protein, exercise and weight.
+- **📊 Daily dashboard.** Calories left today, bars for protein, carbs, fat and
+  saturated fat, today's workout, and your week in calories, protein,
+  exercise and weight. New users get three steps to set it up.
 - **🍽️ Food logging.** Calories and macros per entry, a Foods page
   for the ones you eat often (per 100 g, so "76g rice" is calculated exactly,
   or per serve, so "2 bread" is twice your "1 bread"), and optional
@@ -33,8 +33,8 @@ and get an AI-written review of your week, all on your own server.
 - **🏋️ Exercise plan and workouts.** Plan exercises per weekday, run guided
   sets with a tempo, voice or tone cues and music, and compare against last
   week's sets. Add optional ones, like a skipping rope routine, to swap in for
-  a planned exercise on any day. Training on your own? A quick timer and the same music are a
-  click away on every page.
+  a planned exercise on any day. Training on your own? A quick timer and the same music are on
+  the Exercise page, and carry on as you look around.
 - **🐰 3D exercise animations.** Over 40 built-in exercises, each with a looping
   3D how-to, the muscles it works, steps, form tips and common mistakes.
 - **⚖️ Body tracking.** Weight trend, waist and body fat measurements.

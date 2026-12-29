@@ -62,7 +62,7 @@ export function ChatPageClient({
   }, [threadId]);
 
   return (
-    <div className="flex h-[calc(100dvh-9rem)] min-h-[26rem] overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm md:h-[calc(100dvh-13rem)]">
+    <div className="flex h-[calc(100dvh-12rem)] min-h-[22rem] overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm md:h-[calc(100dvh-13rem)]">
       <aside
         className={cn(
           'w-full flex-col border-border/50 md:flex md:w-72 md:shrink-0 md:border-r',
