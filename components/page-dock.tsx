@@ -37,7 +37,7 @@ function Dock({coachOpen}: {coachOpen: boolean}) {
           // An open exercise fills a phone's screen, down to its own buttons.
           'group-has-data-log-review/page:hidden group-has-data-workout/page:hidden md:group-has-data-exercise-page/page:hidden',
           // On phones, above the tab bar.
-          'pointer-events-none fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-40 flex flex-wrap items-end justify-end gap-3 md:bottom-6 md:right-6',
+          'pointer-events-none fixed bottom-[calc(5rem+var(--tab-bar-inset))] right-4 z-40 flex flex-wrap items-end justify-end gap-3 md:bottom-6 md:right-6',
           coachOpen && 'md:right-[calc(420px+1.5rem)]',
         )}
       >

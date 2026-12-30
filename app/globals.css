@@ -23,6 +23,8 @@
   --input: 214 32% 91%;
   --ring: 142 76% 36%;
   --radius: 0.75rem;
+  /* Keeps the phone tab bar's buttons off the screen's rounded bottom corners. */
+  --tab-bar-inset: max(0.75rem, env(safe-area-inset-bottom));
   /* The Trends tab: what came from food, and what came from the scale.
      Validated together for CVD separation on light and dark cards. */
   --chart-food: #257de0;

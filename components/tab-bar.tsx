@@ -31,11 +31,17 @@ export function TabBar({items}: {items: {href: string; label: string}[]}) {
   return (
     <>
       {/* Room to scroll the end of the page clear of the bar. */}
-      <div aria-hidden className={cn('h-16 shrink-0 md:hidden', HIDE_FOR_EXERCISE)} />
+      <div
+        aria-hidden
+        className={cn(
+          'h-[calc(4rem+var(--tab-bar-inset))] shrink-0 md:hidden',
+          HIDE_FOR_EXERCISE,
+        )}
+      />
       <nav
         aria-label="Pages"
         className={cn(
-          'fixed inset-x-0 bottom-0 z-40 border-t border-border/50 bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden',
+          'fixed inset-x-0 bottom-0 z-40 border-t border-border/50 bg-background/90 px-4 pb-(--tab-bar-inset) backdrop-blur-xl md:hidden',
           HIDE_FOR_EXERCISE,
         )}
       >
