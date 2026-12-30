@@ -31,8 +31,10 @@ test("TP-01/02 today's plan lists only today's goals", async ({authedPage: page}
   await expect(panel.getByText('0 of 2 done')).toBeVisible();
   await expect(panel.getByRole('heading', {level: 1, name: "Today's plan"})).toBeVisible();
   await expect(panel.getByRole('link', {name: 'View logs'})).toBeVisible();
-  // The next one to do stands out.
-  await expect(plan.locator('[aria-current=step]')).toContainText('Squats');
+  // They're done in any order, so none stands out as next.
+  const startClass = await plan.getByRole('button', {name: 'Start Squats'}).getAttribute('class');
+  await expect(plan.getByRole('button', {name: 'Start Jog'})).toHaveAttribute('class', startClass!);
+  await expect(plan.locator('[aria-current]')).toHaveCount(0);
 
   const squats = plan.getByRole('listitem').filter({hasText: 'Squats'});
   await expect(squats).toContainText('3 × 10');
@@ -77,7 +79,6 @@ test('TP-03/04 ticking logs the goal and updates progress', async ({
   // Done goals move out of the to-do list.
   await expect(panel.getByText('1 of 2 done')).toBeVisible();
   await expect(plan.getByText('Squats')).toHaveCount(0);
-  await expect(plan.locator('[aria-current=step]')).toContainText('Jog');
 
   await logPlanned(panel, 'Jog');
   await card(panel, 'Jog').getByRole('button', {name: 'Done', exact: true}).click();
@@ -233,8 +234,6 @@ test('TP-20 an optional exercise stands in for a planned one', async ({
   await expect(panel.getByText('2 of 2 done')).toBeVisible();
   await expect(optional).toHaveCount(0);
   await expect(plan.getByRole('button', {name: 'Start Jog'})).toBeVisible();
-  // With the plan made up, nothing is next.
-  await expect(plan.locator('[aria-current=step]')).toHaveCount(0);
 
   await logPlanned(panel, 'Jog');
   await card(panel, 'Jog').getByRole('button', {name: 'Done', exact: true}).click();

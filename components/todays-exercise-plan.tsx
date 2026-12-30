@@ -35,7 +35,6 @@ import {
 } from '@/components/workout-big-screen';
 import {loadWorkoutVoice, unlockAudio} from '@/lib/workout-sound';
 import {exerciseCatalog} from '@/lib/exercise-catalog';
-import {cn} from '@/lib/utils';
 import {
   formatExerciseDetail,
   isSequence,
@@ -194,8 +193,6 @@ export function TodaysExercisePlan({
   const optionalGoals = visibleGoals.filter((goal) => goal.isOptional);
   const doneGoals = goals.filter((goal) => completedIds.has(goal.id));
   const nothingDone = doneGoals.length + extras.length === 0;
-  // Nothing's next once optional exercises have made up the plan.
-  const nextId = progress.done < progress.total ? plannedGoals[0]?.id : undefined;
 
   if (workout) {
     // The goal with any notes saved during the workout.
@@ -283,17 +280,10 @@ export function TodaysExercisePlan({
 
   function goalRow(goal: PlannedExercise) {
     const checked = completedIds.has(goal.id);
-    const next = goal.id === nextId;
     return (
       <li
         key={goal.id}
-        aria-current={next ? 'step' : undefined}
-        className={cn(
-          'flex items-center rounded-xl border transition-colors',
-          next
-            ? 'border-primary/60 bg-primary/10'
-            : 'border-border/50 bg-muted/30 hover:bg-muted/50',
-        )}
+        className="flex items-center rounded-xl border border-border/50 bg-muted/30 transition-colors hover:bg-muted/50"
       >
         {/* Start opens a setup screen with a guided workout or just logging
             it, so there's one way in; done rows have Undo instead. */}
@@ -345,7 +335,7 @@ export function TodaysExercisePlan({
         ) : (
           <Button
             type="button"
-            variant={next ? 'default' : 'outline'}
+            variant="outline"
             size="sm"
             className="mr-3"
             aria-label={`Start ${goal.name}`}
