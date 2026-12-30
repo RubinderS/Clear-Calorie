@@ -46,6 +46,7 @@ import pushUp from './push-up.json';
 import reverseDumbbellCurl from './reverse-dumbbell-curl.json';
 import romanianDeadlift from './romanian-deadlift.json';
 import runningMan from './running-man.json';
+import seatedDumbbellShoulderPress from './seated-dumbbell-shoulder-press.json';
 import shadowBoxing from './shadow-boxing.json';
 import skippingRope from './skipping-rope.json';
 import slidingLegCurl from './sliding-leg-curl.json';
@@ -127,8 +128,14 @@ export const CATALOG_SOURCES: CatalogSource[] = [
   {
     config: dumbbellShoulderPress,
     type: 'STRENGTH',
-    aliases: ['dumbbell overhead press', 'standing dumbbell press', 'seated dumbbell shoulder press', 'dumbbell military press'],
+    aliases: ['dumbbell overhead press', 'standing dumbbell press', 'dumbbell military press'],
     areas: {primary: ['shoulders'], secondary: ['triceps', 'core']},
+  },
+  {
+    config: seatedDumbbellShoulderPress,
+    type: 'STRENGTH',
+    aliases: ['bench shoulder press', 'dumbbell bench shoulder press', 'seated shoulder press', 'seated dumbbell press', 'seated dumbbell overhead press'],
+    areas: {primary: ['shoulders'], secondary: ['triceps']},
   },
   {
     config: dumbbellLateralRaise,

@@ -13,7 +13,8 @@ No new libraries, images, fonts or network requests, so it works offline.
 the shared movements in `3d/moves/` for the body position: `stance.ts` for squats,
 hinges and standing facing the camera, `standing.ts` for standing arm work (curls,
 bands), `hinge.ts` for Romanian deadlifts, `bench.ts` for lying on a flat bench or
-sitting back on an incline, `hanging.ts` for hanging from a bar, `prone.ts` for
+sitting back on an incline, `overhead-press.ts` for the arms of a dumbbell shoulder press,
+`hanging.ts` for hanging from a bar, `prone.ts` for
 push-up position or face down on an incline pad, `on-the-spot.ts` for standing cardio that works one leg at a time
 (high knees, butt kicks). For moves that alternate sides, `alternate` in `rig.ts` splits
 the rep into a left half and a right half.

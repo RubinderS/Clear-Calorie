@@ -50,6 +50,7 @@ import * as pullUp from './poses/pull-up';
 import * as pushUp from './poses/push-up';
 import * as rdl from './poses/romanian-deadlift';
 import * as runningMan from './poses/running-man';
+import * as seatedPress from './poses/seated-dumbbell-shoulder-press';
 import * as shadowBoxing from './poses/shadow-boxing';
 import * as skippingRope from './poses/skipping-rope';
 import * as legCurl from './poses/sliding-leg-curl';
@@ -420,6 +421,11 @@ export const SPECS: Record<string, Spec3D> = {
   'running-man': {
     pose: runningMan.pose,
     camera: {aspect: 340 / 400},
+  },
+  'seated-dumbbell-shoulder-press': {
+    pose: seatedPress.pose,
+    equipment: inclineWithDumbbells(seatedPress.BODY, seatedPress.SEAT),
+    camera: {aspect: 360 / 400},
   },
   'shadow-boxing': {
     pose: shadowBoxing.pose,

@@ -1,0 +1,25 @@
+{
+  "id": "seated-dumbbell-shoulder-press",
+  "name": "Seated dumbbell shoulder press",
+  "view": "side",
+  "equipment": ["dumbbells", "bench"],
+  "phases": [
+    {"name": "press", "durationMs": 1200, "from": 0, "to": 1, "cue": "Press the dumbbells straight overhead"},
+    {"name": "lockout", "durationMs": 400, "from": 1, "to": 1, "cue": "Arms long, back still on the pad"},
+    {"name": "lower", "durationMs": 1800, "from": 1, "to": 0, "cue": "Lower to shoulder height"},
+    {"name": "reset", "durationMs": 400, "from": 0, "to": 0, "cue": "Elbows under the wrists, feet flat"}
+  ],
+  "formTips": [
+    "Set the bench upright, at about 90°, and sit with your hips right back in the corner",
+    "Keep your back and head against the pad and your feet flat on the floor",
+    "Start with the dumbbells just above your shoulders, elbows under your wrists",
+    "Press straight up until your arms are long and the dumbbells are over your shoulders",
+    "Lower slowly back to shoulder height"
+  ],
+  "commonMistakes": [
+    "Arching the lower back away from the pad to push the weight up",
+    "Sliding the hips forward, which turns it into an incline press",
+    "Stopping short of full lockout",
+    "Bouncing the dumbbells off the shoulders"
+  ]
+}

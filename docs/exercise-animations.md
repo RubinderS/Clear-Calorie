@@ -18,6 +18,7 @@ Where things live:
     squat and hinge leg chain, and standing facing the camera), `standing.ts` (standing
     tall with the elbows by the sides: curls and band work), `hinge.ts` (the Romanian
     deadlift), `bench.ts` (lying on a flat bench, sitting back on an incline),
+    `overhead-press.ts` (the arms of a dumbbell shoulder press, standing or seated),
     `hanging.ts` (from a bar), `prone.ts` (push-up position, or face down on an
     incline pad) and `on-the-spot.ts`
     (standing cardio, one leg at a time, arms pumping).

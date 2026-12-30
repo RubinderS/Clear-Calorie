@@ -55,6 +55,7 @@ import * as climber from '@/components/exercise-animations/3d/poses/mountain-cli
 import * as meditation from '@/components/exercise-animations/3d/poses/meditation';
 import * as skippingRope from '@/components/exercise-animations/3d/poses/skipping-rope';
 import * as runningMan from '@/components/exercise-animations/3d/poses/running-man';
+import * as seatedPress from '@/components/exercise-animations/3d/poses/seated-dumbbell-shoulder-press';
 import * as boxing from '@/components/exercise-animations/3d/poses/shadow-boxing';
 import * as wallSit from '@/components/exercise-animations/3d/poses/wall-sit';
 import * as benchMoves from '@/components/exercise-animations/3d/moves/bench';
@@ -232,6 +233,12 @@ const EXPECT: Record<string, Expect> = {
     elbow: (s, side) => outward(s, side),
     planted: standingStill,
     // Palms forward: the palm behind the handle, the fingers over the top.
+    grip: (s, side) => ({palm: s.forward.clone().negate(), over: forearm(s, side)}),
+  },
+  'seated-dumbbell-shoulder-press': {
+    elbow: (s, side) => outward(s, side),
+    // Seated against the pad: only the arms move.
+    planted: standingStill,
     grip: (s, side) => ({palm: s.forward.clone().negate(), over: forearm(s, side)}),
   },
   'dumbbell-lateral-raise': {
@@ -1045,6 +1052,28 @@ test('shoulder press: from the shoulders with elbows out under the wrists to loc
   assert.ok(elbow.x > shoulder.x && elbow.y < wrist.y, 'elbows out and down');
   // At the top the hands are well over the head.
   assert.ok(top.arms.right.wrist.y > top.head.y + 0.6);
+});
+
+test('seated shoulder press: upright against the pad, feet on the floor; from the shoulders to locked out overhead', () => {
+  const bottom = seatedPress.seatedPressPose(0);
+  const top = seatedPress.seatedPressPose(1);
+  assert.ok(close(up(bottom).y, 1, 1e-9), 'the back is upright');
+  assert.ok(bottom.hip.x > seatedPress.SEAT.left && bottom.hip.x < seatedPress.SEAT.right, 'hips on the seat');
+  const knee = jointAngle(bottom.hip, bottom.legs.left.knee, bottom.legs.left.ankle);
+  assert.ok(knee > 90 && knee < 125, `knees at ${knee.toFixed(1)}°`);
+  for (const t of steps) {
+    const s = seatedPress.seatedPressPose(t);
+    const {left, right} = s.arms;
+    assert.ok(close(left.wrist.z, -right.wrist.z, 1e-9) && close(left.wrist.y, right.wrist.y, 1e-9), `both arms together at ${t}`);
+    assert.ok(Math.abs(right.wrist.x - s.shoulder.x) < 0.1, `pressed straight up at ${t}`);
+  }
+  assert.ok(elbowAngle(bottom) < 100, `elbows bent at the bottom: ${elbowAngle(bottom).toFixed(1)}°`);
+  assert.ok(elbowAngle(top) > 160, `locked out: ${elbowAngle(top).toFixed(1)}°`);
+  const {shoulder, elbow, wrist} = bottom.arms.left;
+  assert.ok(wrist.y > shoulder.y, 'dumbbells above the shoulders');
+  assert.ok(Math.abs(elbow.z - wrist.z) < 0.15, 'forearms upright');
+  assert.ok(elbow.z > shoulder.z && elbow.y < wrist.y, 'elbows out and down');
+  assert.ok(top.arms.left.wrist.y > top.head.y + 0.6, 'hands well over the head');
 });
 
 test('lateral raise: soft elbows held; from by the thighs up to shoulder height, elbows leading', () => {
