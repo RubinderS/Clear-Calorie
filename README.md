@@ -48,6 +48,9 @@ and get an AI-written review of your week, all on your own server.
   Read-only unless you let a token add or log foods or change your exercise
   plan, and it works without configuring
   an AI service.
+- **📶 Works offline.** Add it to your home screen and open your pages without
+  a connection. Food, exercise and measurements you log are kept on the device
+  and sent once you're back online. Needs HTTPS (or localhost).
 - **🌗 Light and dark themes**, with layouts built for both desktop and mobile.
 
 The AI features work with any OpenAI-compatible API (OpenAI, OpenRouter, Groq,
