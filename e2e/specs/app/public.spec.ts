@@ -55,3 +55,27 @@ test('PUB-07 unknown routes show the 404 page', async ({page}) => {
   expect(response?.status()).toBe(404);
   await expect(page.getByText('This page could not be found.')).toBeVisible();
 });
+
+test('PUB-08 focusing a field does not zoom the page, but pinching can @mobile', async ({
+  authedPage: page,
+}) => {
+  // Blocking zoom is an accessibility failure.
+  await page.goto('/dashboard');
+  const viewport = await page.locator('meta[name="viewport"]').getAttribute('content');
+  expect(viewport).not.toMatch(/maximum-scale|user-scalable/);
+
+  // iOS zooms in on fields with text smaller than 16px.
+  for (const path of ['/login', '/dashboard', '/foods', '/logs', '/exercise?plan', '/profile']) {
+    await page.goto(path);
+    if (path === '/dashboard') await page.getByRole('button', {name: 'Log food'}).click();
+    if (path === '/foods') await page.getByRole('button', {name: 'Add food'}).click();
+    const small = await page
+      .locator('input:not([type=checkbox], [type=radio], [type=hidden]), select, textarea')
+      .evaluateAll((fields) =>
+        fields
+          .filter((field) => parseFloat(getComputedStyle(field).fontSize) < 16)
+          .map((field) => field.outerHTML),
+      );
+    expect(small, path).toEqual([]);
+  }
+});

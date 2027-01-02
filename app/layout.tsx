@@ -21,12 +21,9 @@ export const metadata: Metadata = {
   appleWebApp: {capable: true, title: 'Clear Calorie', statusBarStyle: 'default'},
 };
 
-// Lock zoom so the app behaves like a native app.
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   // Android shrinks the page for the keyboard, so pinned inputs stay visible.
   interactiveWidget: 'resizes-content',
 };
@@ -39,9 +36,6 @@ const reloadScrollResetScript = `(function(){try{var n=performance.getEntriesByT
 
 // iOS hides the keyboard when the app is backgrounded but keeps the input focused, leaving an orphaned accessory bar on return; blur so focus state matches.
 const blurOnHideScript = `(function(){document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='hidden')return;var a=document.activeElement;if(a&&a!==document.body&&typeof a.blur==='function')a.blur();});})();`;
-
-// iOS Safari ignores user-scalable=no; cancel its proprietary pinch gesture events instead.
-const preventPinchZoomScript = `(function(){var p=function(e){e.preventDefault();};['gesturestart','gesturechange','gestureend'].forEach(function(t){document.addEventListener(t,p,{passive:false});});})();`;
 
 export default function RootLayout({children}: LayoutProps<'/'>) {
   return (
@@ -65,11 +59,6 @@ export default function RootLayout({children}: LayoutProps<'/'>) {
           id="blur-on-hide"
           strategy="beforeInteractive"
           dangerouslySetInnerHTML={{__html: blurOnHideScript}}
-        />
-        <Script
-          id="prevent-pinch-zoom"
-          strategy="beforeInteractive"
-          dangerouslySetInnerHTML={{__html: preventPinchZoomScript}}
         />
         <ThemeProvider>{children}</ThemeProvider>
       </body>

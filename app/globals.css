@@ -97,7 +97,7 @@ body {
 /* Reserve the scrollbar's space so content doesn't shift when it appears or hides. */
 html {
   scrollbar-gutter: stable;
-  /* Disable double-tap zoom (pinch is blocked via the viewport meta and gesture handler in layout). */
+  /* No zoom on a double tap, so quick taps on buttons stay taps; pinching still zooms. */
   touch-action: manipulation;
 }
 

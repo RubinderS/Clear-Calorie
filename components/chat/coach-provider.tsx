@@ -259,6 +259,8 @@ export function CoachProvider({
       startY = event.touches[0].clientY;
     };
     const handleTouchMove = (event: TouchEvent) => {
+      // Two fingers are a pinch to zoom.
+      if (event.touches.length > 1) return;
       const deltaX = event.touches[0].clientX - startX;
       const deltaY = event.touches[0].clientY - startY;
       // Leave sideways swipes alone, such as swiping back to close the sheet.

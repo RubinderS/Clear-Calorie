@@ -1,5 +1,6 @@
 import {test, expect} from '../../fixtures/test';
 import {seedVerificationToken} from '../../fixtures/db';
+import {THEME_COLORS} from '../../../lib/theme-colors';
 
 test('PUB-04 web app manifest', async ({request}) => {
   const response = await request.get('/manifest.webmanifest');
@@ -11,6 +12,7 @@ test('PUB-04 web app manifest', async ({request}) => {
     start_url: '/dashboard',
     scope: '/',
     display: 'standalone',
+    background_color: THEME_COLORS.light,
   });
   expect(manifest.icons).toHaveLength(5);
   expect(manifest.icons.map((icon: {src: string}) => icon.src)).toEqual([
@@ -22,14 +24,21 @@ test('PUB-04 web app manifest', async ({request}) => {
   ]);
 });
 
-for (const path of ['/icon', '/icon-192', '/icon-512', '/apple-icon']) {
-  test(`PUB-05 ${path} is a PNG`, async ({request}) => {
+for (const [path, size] of [
+  ['/icon', 64],
+  ['/icon-192', 192],
+  ['/icon-512', 512],
+  ['/apple-icon', 180],
+] as const) {
+  test(`PUB-05 ${path} is a ${size}px PNG`, async ({request}) => {
     const response = await request.get(path);
     expect(response.status()).toBe(200);
     expect(response.headers()['content-type']).toContain('image/png');
     const body = await response.body();
     // PNG signature
     expect([...body.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+    // Width and height, from the header chunk.
+    expect([body.readUInt32BE(16), body.readUInt32BE(20)]).toEqual([size, size]);
   });
 }
 
