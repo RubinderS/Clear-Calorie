@@ -18,7 +18,8 @@ import {
   findGoalTick,
 } from '@/lib/data/exercise-logs';
 import {getPlannedExerciseGoals} from '@/lib/exercise-plan';
-import {getTodayDate, getUserTimeZone} from '@/lib/timezone';
+import {readLogHeaders} from '@/lib/offline/log-headers';
+import {getDateOf, getTodayDate, getUserTimeZone} from '@/lib/timezone';
 
 // Details override the goal's when the user changed them before logging, e.g.
 // a heavier last set. durationMin is the older way to change a single timed set.
@@ -40,7 +41,10 @@ function plannedSetsWith(
   return [{...only, durationSec: durationMin * 60}];
 }
 
-/** Ticks off a planned exercise for today by logging it from the goal. */
+/**
+ * Ticks off a planned exercise by logging it from the goal: for today, or for
+ * the day it was ticked when that was offline.
+ */
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
@@ -61,8 +65,10 @@ export async function POST(request: Request) {
     }
 
     const timeZone = await getUserTimeZone();
-    // Today's plan, after any day swaps this week.
-    const planned = await getPlannedExerciseGoals(userId, timeZone);
+    const {loggedAt} = readLogHeaders(request.headers);
+    const goalDate = loggedAt ? getDateOf(loggedAt, timeZone) : getTodayDate(timeZone);
+    // That day's plan, after any day swaps in its week.
+    const planned = await getPlannedExerciseGoals(userId, timeZone, goalDate);
     if (!planned.some((today) => today.id === goal.id)) {
       return NextResponse.json(
         {error: 'This exercise is not planned for today'},
@@ -70,7 +76,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const goalDate = getTodayDate(timeZone);
     const plannedSets = setsOf(goal);
     // A sequence's sets are labelled from its steps, never by the client.
     const sets = (exerciseSets ?? plannedSetsWith(plannedSets, durationMin)).map(
@@ -89,6 +94,7 @@ export async function POST(request: Request) {
         userId,
         exerciseGoalId: goalId,
         goalDate,
+        loggedAt,
         name: goal.name,
         catalogId: goal.catalogId,
         ...fields,

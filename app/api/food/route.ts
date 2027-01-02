@@ -9,6 +9,7 @@ import {
   refineSaturatedFat,
 } from '@/lib/food';
 import {deleteFoodLog, findFoodLog, listFoodLogs, updateFoodLog} from '@/lib/data/food-logs';
+import {readLogHeaders} from '@/lib/offline/log-headers';
 import {getDateRange, getTodayRange, getUserTimeZone} from '@/lib/timezone';
 
 export async function GET(request: Request) {
@@ -46,7 +47,8 @@ export async function POST(request: Request) {
       return NextResponse.json({error: 'Invalid input'}, {status: 400});
     }
 
-    const entry = await createFoodLog(session.user.id, parsed.data);
+    const {id, loggedAt} = readLogHeaders(request.headers);
+    const entry = await createFoodLog(session.user.id, parsed.data, loggedAt, id);
 
     return NextResponse.json(entry, {status: 201});
   } catch {

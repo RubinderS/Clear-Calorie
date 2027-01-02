@@ -10,6 +10,7 @@ import {
   Trash2,
   type LucideIcon,
 } from 'lucide-react';
+import {useOfflineState} from '@/components/offline-status';
 import {Button} from '@/components/ui/button';
 import {
   Card,
@@ -46,6 +47,7 @@ export function useDailyLog<T extends DailyLogEntry>({
 }: UseDailyLogOptions<T>) {
   // No entries yet means today is the only day to show.
   const minDate = firstDate && firstDate < today ? firstDate : today;
+  const {offline} = useOfflineState();
   const [selectedDate, setSelectedDate] = useState(today);
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [entries, setEntries] = useState(initialEntries);
@@ -70,7 +72,8 @@ export function useDailyLog<T extends DailyLogEntry>({
     return () => {
       isMounted = false;
     };
-  }, [endpoint, selectedDate, refreshVersion]);
+    // Loads again once there's a connection.
+  }, [endpoint, selectedDate, refreshVersion, offline]);
 
   function showTodayAndRefresh() {
     setSelectedDate(today);

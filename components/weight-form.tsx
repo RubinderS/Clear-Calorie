@@ -8,6 +8,7 @@ import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
+import {postLog} from '@/lib/offline/outbox';
 import {metricRange, metricStep, type TrackedMetric} from '@/lib/body-metrics';
 
 type WeightFormProps = {
@@ -67,34 +68,32 @@ export function WeightForm({
 
     setLoading(true);
     setError(null);
+    let queued = false;
     try {
       // Measurements first: they're the ones more likely to be rejected, and
       // a failure then saves nothing.
       if (entries.length > 0) {
-        const response = await fetch('/api/body-metrics/log', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({entries}),
-        });
-        if (!response.ok) {
-          setError(await errorMessage(response, 'Failed to log measurements'));
+        const labels = shownMetrics
+          .filter((metric) => entries.some((entry) => entry.metricId === metric.id))
+          .map((metric) => metric.label);
+        const result = await postLog('/api/body-metrics/log', {entries}, labels.join(', '));
+        queued = result === 'queued';
+        if (result !== 'queued' && !result.ok) {
+          setError(await errorMessage(result, 'Failed to log measurements'));
           return;
         }
       }
       if (weight !== null) {
-        const response = await fetch('/api/weight', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({weight}),
-        });
-        if (!response.ok) {
-          setError(await errorMessage(response, 'Failed to log weight'));
+        const result = await postLog('/api/weight', {weight}, `Weight ${weight} kg`);
+        queued ||= result === 'queued';
+        if (result !== 'queued' && !result.ok) {
+          setError(await errorMessage(result, 'Failed to log weight'));
           return;
         }
       }
       form.reset();
       onLogCreated?.();
-      router.refresh();
+      if (!queued) router.refresh();
     } finally {
       setLoading(false);
     }

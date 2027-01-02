@@ -1,5 +1,6 @@
 import {db} from '@/lib/db';
 import {direction, inRange, where, type DateRange, type SortOrder} from './common';
+import {createOnce} from './errors';
 import {escapeRegExp, toPlain, toPlainAll} from './plain';
 import type {FoodLog} from './types';
 
@@ -8,14 +9,21 @@ export type FoodLogFields = Pick<
   'name' | 'calories' | 'protein' | 'carbs' | 'fat' | 'saturatedFat'
 >;
 
-export async function createFoodLog(
-  data: FoodLogFields &
-    Pick<FoodLog, 'userId' | 'healthAlertLevel' | 'healthAlertMessage'> &
-    Partial<Pick<FoodLog, 'loggedAt'>>,
-): Promise<FoodLog> {
+/** Logs food. Giving an `id` makes it safe to send again. */
+export async function createFoodLog({
+  id,
+  ...data
+}: FoodLogFields &
+  Pick<FoodLog, 'userId' | 'healthAlertLevel' | 'healthAlertMessage'> &
+  Partial<Pick<FoodLog, 'id' | 'loggedAt'>>): Promise<FoodLog> {
   const {FoodLog} = await db();
-  const doc = await FoodLog.create(data);
-  return toPlain(FoodLog, doc.toObject());
+  return createOnce(
+    async () => {
+      const doc = await FoodLog.create(id ? {...data, _id: id} : data);
+      return toPlain(FoodLog, doc.toObject());
+    },
+    async () => (id ? findFoodLog(data.userId, id) : null),
+  );
 }
 
 export async function listFoodLogs(

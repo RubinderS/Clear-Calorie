@@ -1,7 +1,8 @@
 'use client';
 
-import {useEffect, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {useRouter} from 'next/navigation';
+import {isToday} from 'date-fns';
 import {Check, Play, Undo2, X} from 'lucide-react';
 import {
   ExerciseLogFields,
@@ -19,6 +20,7 @@ import {
 import {DaySwapControl} from '@/components/day-swap';
 import {DOCK_STRIP} from '@/components/exercise-dock';
 import {GoalNotes} from '@/components/goal-notes';
+import {useOfflineState} from '@/components/offline-status';
 import {SequenceTag} from '@/components/sequence-steps-field';
 import {Button} from '@/components/ui/button';
 import {
@@ -33,6 +35,7 @@ import {
   useBigScreen,
   useBigScreenBack,
 } from '@/components/workout-big-screen';
+import {discardLog, postLog, type QueuedLog} from '@/lib/offline/outbox';
 import {loadWorkoutVoice, unlockAudio} from '@/lib/workout-sound';
 import {exerciseCatalog} from '@/lib/exercise-catalog';
 import {
@@ -77,9 +80,17 @@ export type LogDetails = {
   exerciseSets?: ExerciseSet[];
 };
 
+const TICK_URL = '/api/exercise-goals/log';
+
+/** The planned exercise this waiting log ticks off today, if it is one. */
+function queuedGoalId({url, body, queuedAt, error}: QueuedLog) {
+  if (url !== TICK_URL || error || !isToday(queuedAt)) return null;
+  return (body as {goalId: string}).goalId;
+}
+
 export function usePlannedExerciseToggle(initialCompletedIds: string[]) {
   const router = useRouter();
-  const [completedIds, setCompletedIds] = useState<Set<string>>(
+  const [savedIds, setCompletedIds] = useState<Set<string>>(
     () => new Set(initialCompletedIds),
   );
   // The page stays open, so follow what the server says is done when it
@@ -90,6 +101,12 @@ export function usePlannedExerciseToggle(initialCompletedIds: string[]) {
     setPrevServerKey(serverKey);
     setCompletedIds(new Set(initialCompletedIds));
   }
+  // Ticked off without a connection, so the server doesn't know yet.
+  const {logs} = useOfflineState();
+  const completedIds = useMemo(
+    () => new Set([...savedIds, ...logs.flatMap((log) => queuedGoalId(log) ?? [])]),
+    [savedIds, logs],
+  );
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -107,18 +124,19 @@ export function usePlannedExerciseToggle(initialCompletedIds: string[]) {
     checked: boolean,
     details?: LogDetails,
   ) {
-    setPendingId(goal.id);
     setError(null);
+    const queued = logs.find((log) => queuedGoalId(log) === goal.id);
+    if (!checked && queued) {
+      discardLog(queued.id);
+      markCompleted(goal.id, false);
+      return;
+    }
+    setPendingId(goal.id);
     try {
       const response = checked
-        ? await fetch('/api/exercise-goals/log', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({goalId: goal.id, ...details}),
-          })
-        : await fetch(`/api/exercise-goals/log?goalId=${goal.id}`, {
-            method: 'DELETE',
-          });
+        ? await postLog(TICK_URL, {goalId: goal.id, ...details}, goal.name)
+        : await fetch(`${TICK_URL}?goalId=${goal.id}`, {method: 'DELETE'});
+      if (response === 'queued') return;
       // 404 on untick means the log was already removed elsewhere
       if (response.ok || (!checked && response.status === 404)) {
         markCompleted(goal.id, checked);

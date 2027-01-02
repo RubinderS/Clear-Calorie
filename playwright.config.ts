@@ -75,6 +75,8 @@ export default defineConfig<TestOptions>({
   use: {
     locale: 'en-US',
     timezoneId: 'UTC',
+    // It would hide requests from page.route(); offline.spec.ts turns it on.
+    serviceWorkers: 'block',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     launchOptions: {args: ['--autoplay-policy=no-user-gesture-required']},

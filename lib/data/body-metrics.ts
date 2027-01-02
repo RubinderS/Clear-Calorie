@@ -1,5 +1,6 @@
 import {db} from '@/lib/db';
 import {direction, inRange, where, type DateRange, type SortOrder} from './common';
+import {createOnce} from './errors';
 import {toPlain, toPlainAll} from './plain';
 import type {BodyMetric, BodyMetricLog} from './types';
 
@@ -175,16 +176,34 @@ export async function deleteBodyMetric(id: string) {
   await BodyMetric.deleteOne({_id: id});
 }
 
-/** Logs values at the same time; the metrics must already be checked. */
+/**
+ * Logs values at the same time; the metrics must already be checked. An `id`
+ * makes it safe to send again.
+ */
 export async function createBodyMetricLogs(
   entries: readonly {metricId: string; value: number}[],
   loggedAt: Date,
+  id?: string,
 ): Promise<BodyMetricLog[]> {
   const {BodyMetricLog} = await db();
-  const docs = await BodyMetricLog.insertMany(
-    entries.map(({metricId, value}) => ({metricId, value, loggedAt})),
+  const ids = entries.map(({metricId}) => `${id}-${metricId}`);
+  return createOnce(
+    async () => {
+      const docs = await BodyMetricLog.insertMany(
+        entries.map(({metricId, value}, index) => ({
+          ...(id && {_id: ids[index]}),
+          metricId,
+          value,
+          loggedAt,
+        })),
+        // Fills in the rest if only some were saved the first time.
+        {ordered: false},
+      );
+      return docs.map((doc) => toPlain(BodyMetricLog, doc.toObject()));
+    },
+    async () =>
+      id ? toPlainAll(BodyMetricLog, await BodyMetricLog.find({_id: {$in: ids}}).lean()) : null,
   );
-  return docs.map((doc) => toPlain(BodyMetricLog, doc.toObject()));
 }
 
 /** False when the log doesn't exist or its metric belongs to someone else. */

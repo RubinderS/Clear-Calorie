@@ -29,12 +29,16 @@ export class PlannedExerciseError extends Error {}
 /** An earlier day an entry is logged on, instead of now. */
 export type PastDay = {date: string; loggedAt: Date};
 
-/** Logs an exercise that wasn't planned, now or on an earlier `day`. */
+/**
+ * Logs an exercise that wasn't planned, now or on an earlier `day`. An `id`
+ * makes it safe to send again.
+ */
 export async function createExerciseLog(
   userId: string,
   timeZone: string,
   input: ExerciseLogInput,
   day?: PastDay,
+  id?: string,
 ) {
   const {name} = input;
 
@@ -60,6 +64,7 @@ export async function createExerciseLog(
   const sets = inputSets(input);
   const fields = toExerciseFields(sets);
   return exerciseLogs.createExerciseLog({
+    id,
     name,
     catalogId: catalogIdFor(name),
     ...fields,

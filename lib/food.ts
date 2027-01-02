@@ -37,8 +37,13 @@ export const foodSchema = z
 
 export type FoodInput = z.infer<typeof foodSchema>;
 
-/** Logs food, now unless `loggedAt` is given. */
-export function createFoodLog(userId: string, input: FoodInput, loggedAt?: Date) {
+/** Logs food, now unless `loggedAt` is given. An `id` makes it safe to send again. */
+export function createFoodLog(
+  userId: string,
+  input: FoodInput,
+  loggedAt?: Date,
+  id?: string,
+) {
   const {healthAlert, ...food} = input;
   return foodLogs.createFoodLog({
     ...food,
@@ -46,5 +51,6 @@ export function createFoodLog(userId: string, input: FoodInput, loggedAt?: Date)
     healthAlertMessage: healthAlert?.message ?? null,
     userId,
     loggedAt,
+    id,
   });
 }

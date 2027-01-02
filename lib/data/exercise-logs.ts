@@ -1,5 +1,6 @@
 import {db} from '@/lib/db';
 import {direction, inRange, where, type DateRange, type SortOrder} from './common';
+import {createOnce} from './errors';
 import {toPlain} from './plain';
 import type {Doc} from '@/lib/models';
 import type {ExerciseLog, ExerciseLogWithDetails, ExerciseSet} from './types';
@@ -12,7 +13,7 @@ export type ExerciseLogFields = Pick<
 
 export type NewExerciseLog = ExerciseLogFields &
   Pick<ExerciseLog, 'userId' | 'name' | 'catalogId'> &
-  Partial<Pick<ExerciseLog, 'exerciseGoalId' | 'goalDate' | 'loggedAt'>> & {
+  Partial<Pick<ExerciseLog, 'id' | 'exerciseGoalId' | 'goalDate' | 'loggedAt'>> & {
     exerciseSets: ExerciseSet[];
   };
 
@@ -49,11 +50,22 @@ async function withDetailsOne(doc: Doc<ExerciseLog> | null) {
   return doc ? (await withDetails([doc]))[0] : null;
 }
 
-/** Throws a unique violation when the goal is already ticked for goalDate. */
-export async function createExerciseLog(data: NewExerciseLog): Promise<ExerciseLogWithDetails> {
+/**
+ * Throws a unique violation when the goal is already ticked for goalDate.
+ * An `id` makes it safe to send again.
+ */
+export async function createExerciseLog({
+  id,
+  ...data
+}: NewExerciseLog): Promise<ExerciseLogWithDetails> {
   const {ExerciseLog} = await db();
-  const doc = await ExerciseLog.create(data);
-  return (await withDetailsOne(doc.toObject()))!;
+  return createOnce(
+    async () => {
+      const doc = await ExerciseLog.create(id ? {...data, _id: id} : data);
+      return (await withDetailsOne(doc.toObject()))!;
+    },
+    async () => (id ? findExerciseLog(data.userId, id) : null),
+  );
 }
 
 export async function listExerciseLogs(

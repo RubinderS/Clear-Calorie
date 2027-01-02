@@ -41,7 +41,9 @@ export function AccountMenu() {
   function handleSignOut() {
     setOpen(false);
     if (window.confirm('Are you sure you want to sign out?')) {
-      void signOut({callbackUrl: '/'});
+      signOut({callbackUrl: '/'}).catch(() => {
+        window.alert("You're offline. Sign out once you're connected.");
+      });
     }
   }
 

@@ -14,7 +14,10 @@ import {getDetectedTimeZone} from '@/lib/timezone';
 import {recordUserVisit} from '@/lib/user-activity';
 import {isAiEnabled} from '@/lib/ai';
 import {CoachHeaderButton, CoachProvider} from '@/components/chat/coach-provider';
+import {OfflineStatus} from '@/components/offline-status';
 import {PageDock} from '@/components/page-dock';
+
+const getRenderTime = () => Date.now();
 
 export default async function DashboardLayout({
   children,
@@ -75,7 +78,10 @@ export default async function DashboardLayout({
         </div>
       </header>
       <main className="flex-1 py-8">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">{children}</div>
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <OfflineStatus userId={userId} renderedAt={getRenderTime()} />
+          {children}
+        </div>
       </main>
       <PageDock />
       <TabBar items={tabs} />

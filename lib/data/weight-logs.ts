@@ -1,17 +1,28 @@
 import {db} from '@/lib/db';
 import {direction, inRange, where, type DateRange, type SortOrder} from './common';
+import {createOnce} from './errors';
 import {toPlain, toPlainAll} from './plain';
 import type {WeightLog} from './types';
 
-/** Logs a weigh-in, now unless `loggedAt` is given. */
+/** Logs a weigh-in, now unless `loggedAt` is given. An `id` makes it safe to send again. */
 export async function createWeightLog(
   userId: string,
   weight: number,
   loggedAt?: Date,
+  id?: string,
 ): Promise<WeightLog> {
   const {WeightLog} = await db();
-  const doc = await WeightLog.create({userId, weight, loggedAt});
-  return toPlain(WeightLog, doc.toObject());
+  const data = {userId, weight, loggedAt};
+  return createOnce(
+    async () => {
+      const doc = await WeightLog.create(id ? {...data, _id: id} : data);
+      return toPlain(WeightLog, doc.toObject());
+    },
+    async () => {
+      const existing = id ? await WeightLog.findOne({_id: id, userId}).lean() : null;
+      return existing && toPlain(WeightLog, existing);
+    },
+  );
 }
 
 export async function listWeightLogs(

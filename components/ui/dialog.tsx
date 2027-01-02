@@ -13,6 +13,33 @@ type DialogProps = {
   children: React.ReactNode;
 };
 
+/** How long the phone's keyboard may take to slide away after a dialog closes. */
+const KEYBOARD_CLOSE_MS = 1000;
+
+/**
+ * Puts the page back where it was before a dialog opened. Typing in a dialog
+ * scrolls the page behind it to make room for the keyboard, and it can move
+ * again while the keyboard closes, so hold it until that's done.
+ */
+function restoreScroll(top: number) {
+  const {pathname} = window.location;
+  const restore = () => {
+    // A link in the dialog may have led to another page.
+    if (window.location.pathname === pathname) window.scrollTo(0, top);
+  };
+  restore();
+
+  const keyboard = new AbortController();
+  const {signal} = keyboard;
+  window.visualViewport?.addEventListener('resize', restore, {signal});
+  window.visualViewport?.addEventListener('scroll', restore, {signal});
+  // The user's own scrolling wins.
+  for (const type of ['touchstart', 'wheel', 'keydown']) {
+    window.addEventListener(type, () => keyboard.abort(), {signal, passive: true});
+  }
+  setTimeout(() => keyboard.abort(), KEYBOARD_CLOSE_MS);
+}
+
 export function Dialog({
   open,
   onClose,
@@ -21,15 +48,20 @@ export function Dialog({
   children,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const scrollTopRef = useRef(0);
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     if (open && !dialog.open) {
+      scrollTopRef.current = window.scrollY;
       dialog.showModal();
       // showModal focuses the close button, which iOS paints with a focus ring.
       dialog.focus();
-    } else if (!open && dialog.open) dialog.close();
+    } else if (!open && dialog.open) {
+      dialog.close();
+      restoreScroll(scrollTopRef.current);
+    }
   }, [open]);
 
   return (

@@ -19,7 +19,8 @@ import {
   listExerciseLogs,
   updateExerciseLog,
 } from '@/lib/data/exercise-logs';
-import {getDateRange, getTodayRange, getUserTimeZone} from '@/lib/timezone';
+import {readLogHeaders} from '@/lib/offline/log-headers';
+import {getDateOf, getDateRange, getTodayRange, getUserTimeZone} from '@/lib/timezone';
 
 export async function GET(request: Request) {
   const session = await getServerSession(authOptions);
@@ -56,10 +57,14 @@ export async function POST(request: Request) {
       return NextResponse.json({error: 'Invalid input'}, {status: 400});
     }
 
+    const timeZone = await getUserTimeZone();
+    const {id, loggedAt} = readLogHeaders(request.headers);
     const entry = await createExerciseLog(
       session.user.id,
-      await getUserTimeZone(),
+      timeZone,
       parsed.data,
+      loggedAt && {date: getDateOf(loggedAt, timeZone), loggedAt},
+      id,
     );
 
     return NextResponse.json(entry, {status: 201});

@@ -2,6 +2,7 @@ import {NextResponse} from 'next/server';
 import {getServerSession} from 'next-auth/next';
 import {authOptions} from '@/lib/auth-options';
 import {deleteWeightLog} from '@/lib/data/weight-logs';
+import {readLogHeaders} from '@/lib/offline/log-headers';
 import {createWeightLog, weightSchema} from '@/lib/weight';
 
 export async function POST(request: Request) {
@@ -18,7 +19,8 @@ export async function POST(request: Request) {
       return NextResponse.json({error: 'Invalid input'}, {status: 400});
     }
 
-    const entry = await createWeightLog(session.user.id, parsed.data);
+    const {id, loggedAt} = readLogHeaders(request.headers);
+    const entry = await createWeightLog(session.user.id, parsed.data, loggedAt, id);
 
     return NextResponse.json(entry, {status: 201});
   } catch {

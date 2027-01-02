@@ -85,6 +85,11 @@ export function getTodayWeekday(timeZone: string): number {
   return TZDate.tz(timeZone).getDay();
 }
 
+/** A moment's calendar date (yyyy-MM-dd) in the given timezone. */
+export function getDateOf(date: Date, timeZone: string): string {
+  return format(toZoned(date, timeZone), 'yyyy-MM-dd');
+}
+
 /** Today's calendar date (yyyy-MM-dd) in the given timezone. */
 export function getTodayDate(timeZone: string): string {
   return format(TZDate.tz(timeZone), 'yyyy-MM-dd');

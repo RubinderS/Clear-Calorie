@@ -21,6 +21,7 @@ import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
+import {postLog} from '@/lib/offline/outbox';
 import {
   describeAmounts,
   matchFoodName,
@@ -233,21 +234,18 @@ export function FoodForm({
     setError(null);
 
     setLoading(true);
-    const response = await fetch('/api/food', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        name: isMeasuredMeal ? describeAmounts(meal.amounts) : name.trim(),
-        ...nutrition,
-        healthAlert,
-      }),
-    });
+    const foodName = isMeasuredMeal ? describeAmounts(meal.amounts) : name.trim();
+    const result = await postLog(
+      '/api/food',
+      {name: foodName, ...nutrition, healthAlert},
+      foodName,
+    );
     setLoading(false);
 
-    if (response.ok) {
+    if (result === 'queued' || result.ok) {
       clearForm();
       onLogCreated?.();
-      router.refresh();
+      if (result !== 'queued') router.refresh();
     }
   }
 

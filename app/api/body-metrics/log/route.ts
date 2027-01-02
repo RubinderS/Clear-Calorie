@@ -7,6 +7,7 @@ import {
   deleteBodyMetricLog,
   findBodyMetrics,
 } from '@/lib/data/body-metrics';
+import {readLogHeaders} from '@/lib/offline/log-headers';
 
 /** Logs values for one or more of the user's active metrics at once. */
 export async function POST(request: Request) {
@@ -45,7 +46,8 @@ export async function POST(request: Request) {
       }
     }
 
-    const logs = await createBodyMetricLogs(entries, new Date());
+    const {id, loggedAt} = readLogHeaders(request.headers);
+    const logs = await createBodyMetricLogs(entries, loggedAt ?? new Date(), id);
     return NextResponse.json(logs, {status: 201});
   } catch {
     return NextResponse.json(

@@ -392,3 +392,37 @@ test('DSH-13 the week says what it shows', async ({authedPage: page, db, user}) 
   await weekChart(page, 'Weight');
   await expect(week).toContainText('Last weighed 7 weeks ago: 82.5 kg');
 });
+
+test('DASH-SCROLL the page is where it was after a dialog closes @mobile', async ({
+  authedPage: page,
+}) => {
+  await page.goto('/dashboard');
+  const top = () => page.evaluate(() => window.scrollY);
+  // What a phone does to the page behind while the keyboard is open.
+  const pushByKeyboard = () => page.evaluate(() => window.scrollTo(0, 300));
+  await page.evaluate(() => window.scrollTo(0, 20));
+  expect(await top()).toBe(20);
+
+  let form = await openQuickLog(page, 'food');
+  await form.getByLabel('Food name').fill('Banana');
+  await form.getByLabel('Calories', {exact: true}).fill('105');
+  await pushByKeyboard();
+  expect(await top()).toBe(300);
+  await form.getByRole('button', {name: 'Log food'}).click();
+  await expect(form).toBeHidden();
+  expect(await top()).toBe(20);
+
+  // The keyboard moves the page again as it slides away.
+  await page.evaluate(() => {
+    window.scrollTo(0, 250);
+    window.visualViewport!.dispatchEvent(new Event('resize'));
+  });
+  expect(await top()).toBe(20);
+
+  // Closed without logging, too.
+  form = await openQuickLog(page, 'food');
+  await pushByKeyboard();
+  await form.getByRole('button', {name: 'Close'}).click();
+  await expect(form).toBeHidden();
+  expect(await top()).toBe(20);
+});

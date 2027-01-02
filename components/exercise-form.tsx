@@ -5,6 +5,7 @@ import {useRouter} from 'next/navigation';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
+import {isUnreachable, postLog} from '@/lib/offline/outbox';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
 import {
   EMPTY_EXERCISE_DETAILS,
@@ -174,8 +175,10 @@ export function ExerciseForm({
     setSaveError(null);
     setLoading(true);
 
-    if (isSaved) {
-      const saveResponse = await fetch('/api/saved-exercise', {
+    let label = data.name;
+    const saveResponse =
+      isSaved &&
+      (await fetch('/api/saved-exercise', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
@@ -183,8 +186,12 @@ export function ExerciseForm({
           ...data,
           isPinned,
         }),
-      });
+      }).catch(() => null));
 
+    if (saveResponse === null || (saveResponse && isUnreachable(saveResponse))) {
+      // Offline only the log is kept for later, not the saved exercise.
+      if (!selectedId) label += ' (not added to your saved exercises)';
+    } else if (saveResponse) {
       if (!saveResponse.ok) {
         const payload = await saveResponse.json().catch(() => null);
         setSaveError(payload?.error ?? 'Failed to save exercise item');
@@ -203,15 +210,11 @@ export function ExerciseForm({
       setSelectedId(updated.id);
     }
 
-    const response = await fetch('/api/exercise', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(data),
-    });
+    const result = await postLog('/api/exercise', data, label);
 
     setLoading(false);
 
-    if (response.ok) {
+    if (result === 'queued' || result.ok) {
       (event.target as HTMLFormElement)?.reset();
       setName('');
       setDetails(EMPTY_EXERCISE_DETAILS);
@@ -219,9 +222,9 @@ export function ExerciseForm({
       setIsSaved(false);
       setIsPinned(false);
       onLogCreated?.();
-      router.refresh();
+      if (result !== 'queued') router.refresh();
     } else {
-      const payload = await response.json().catch(() => null);
+      const payload = await result.json().catch(() => null);
       setSaveError(payload?.error ?? 'Failed to log exercise');
     }
   }
